@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#17171a" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
 <style>
 :root{
   --bg:#f6f4ee; --card:#ffffff; --ink:#1d1d1f; --mute:#6e6e73; --line:#e3e0d7;
@@ -400,6 +400,7 @@ $('#list').addEventListener('pointermove', e => { if(lpXY && Math.hypot(e.client
 for(const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('#list').addEventListener(ev, () => clearTimeout(lpT));
 $('#list').addEventListener('scroll', () => clearTimeout(lpT), {passive:true});
 $('#list').addEventListener('contextmenu', e => { if(e.target.closest('.note')) e.preventDefault(); });
+$('#btNew').onclick = () => openNote(null);     // nota nova, já na categoria que estiver aberta
 let qT; $('#q').oninput = () => { clearTimeout(qT); qT = setTimeout(renderList, 150); };
 
 /* ---------- Editor ---------- */
@@ -777,6 +778,7 @@ $('#btSort').onclick = () => { const o = {mod:'Última alteração', cri:'Data d
 $('#btMenu').onclick = () => {
   const nTrash = one("select count(*) n from note where is_deleted='true'").n;
   sheet('Menu', [
+    ...(instalar ? [{t:'Instalar o app neste celular', s:'tela inicial', f:pedirInstalar}] : []),
     {t:'Importar pelo código', s:'mais fácil no celular', f:importCode},
     {t:'Importar de um arquivo', s:'BasicNote (.db)', file:1},
     ...(cfg.temAnterior ? [{t:'Desfazer a última importação', s:fmt(cfg.temAnterior), f:undoImport}] : []),
@@ -816,7 +818,7 @@ function readFile(f){            // lê o arquivo; tenta de dois jeitos porque a
   const viaReader = () => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error || new Error('falha na leitura')); r.readAsArrayBuffer(f); });
   return (f.arrayBuffer ? f.arrayBuffer().catch(viaReader) : viaReader());
 }
-const VERSAO = 9;
+const VERSAO = 10;
 async function importBytes(bytes, nome){        // troca as notas do aparelho pelas do arquivo
   let passo = 'abrir as notas';
   try{
@@ -886,6 +888,12 @@ async function exportDb(){
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = 'BasicNoteDB.db'; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); ok(); toast('Backup exportado');
 }
+
+/* ---------- Instalar (Android / Chrome) ---------- */
+let instalar = null;               // o Chrome do Android avisa quando o app pode ser instalado
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalar = e; });
+window.addEventListener('appinstalled', () => { instalar = null; toast('App instalado na tela inicial'); });
+async function pedirInstalar(){ if(!instalar) return; instalar.prompt(); try{ await instalar.userChoice; }catch(_){} instalar = null; }
 
 /* ---------- Início ---------- */
 document.addEventListener('visibilitychange', () => { if(document.hidden){ if(cur) saveNote(); persistNow(); } });
