@@ -97,6 +97,7 @@ body.nowrap #edContent{white-space:pre;overflow-x:auto}
 .sheet[hidden]{display:none}
 .panel{background:var(--bg);width:100%;max-width:560px;max-height:88vh;overflow-y:auto;border-radius:18px 18px 0 0;padding:8px 14px calc(env(safe-area-inset-bottom) + 14px)}
 .panel h2{font-size:17px;margin:10px 4px}
+.panel label.it{cursor:pointer}
 .panel .it{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:13px 12px;background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
 .panel .it b{flex:1;font-weight:500}
 .panel .it small{color:var(--mute)}
@@ -106,6 +107,9 @@ body.nowrap #edContent{white-space:pre;overflow-x:auto}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translateX(-50%);background:#222;color:#fff;
   padding:10px 16px;border-radius:999px;font-size:14px;z-index:20;max-width:90%;text-align:center}
 .toast[hidden]{display:none}
+/* no iPhone o seletor de arquivo falha se o campo estiver com display:none; fica só invisível */
+#file{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none}
+label.big{cursor:pointer}
 @media (min-width:760px){ .list{padding-left:calc(50% - 360px);padding-right:calc(50% - 360px)} .edbody{padding-left:calc(50% - 360px);padding-right:calc(50% - 360px)} }
 </style>
 </head>
@@ -155,7 +159,7 @@ body.nowrap #edContent{white-space:pre;overflow-x:auto}
 
 <div class="sheet" id="sheet" hidden><div class="panel" id="panel"></div></div>
 <div class="toast" id="toast" hidden></div>
-<input type="file" id="file" hidden>
+<input type="file" id="file" tabindex="-1" aria-hidden="true">
 
 <script src="sql-wasm.js"></script>
 <script>
@@ -267,9 +271,8 @@ function renderList(){
   if(!rows.length){
     const semNada = !one('select count(*) n from note').n;
     el.innerHTML = `<div class="empty">${trash ? 'A lixeira está vazia.' : q ? 'Nada encontrado.' : semNada
-      ? 'Nenhuma nota ainda.<br>Toque em + para criar, ou traga suas notas do BasicNote.<br><button class="big" id="btImp0">Abrir backup do BasicNote</button>'
+      ? 'Nenhuma nota ainda.<br>Toque em + para criar, ou traga suas notas do BasicNote.<br><label class="big" for="file">Importar notas do BasicNote</label>'
       : 'Nenhuma nota aqui.'}</div>`;
-    const b = $('#btImp0'); if(b) b.onclick = pickFile;
     return;
   }
   el.innerHTML = rows.map(n => {
@@ -647,9 +650,10 @@ function renderImgs(){
 /* ---------- Folhas (menus) ---------- */
 function sheet(title, items, hint){
   $('#panel').innerHTML = `<h2>${esc(title)}</h2>` + (hint ? `<div class="hint">${hint}</div>` : '') +
-    items.map((it, i) => `<button class="it ${it.danger?'danger':''}" data-i="${i}"><b>${esc(it.t)}</b>${it.s ? `<small>${esc(it.s)}</small>` : ''}</button>`).join('') +
+    items.map((it, i) => { const tag = it.file ? 'label for="file"' : 'button';      // "file": abre o seletor de arquivo direto pelo toque
+      return `<${tag} class="it ${it.danger?'danger':''}" data-i="${i}"><b>${esc(it.t)}</b>${it.s ? `<small>${esc(it.s)}</small>` : ''}</${it.file ? 'label' : 'button'}>`; }).join('') +
     `<button class="it" data-i="-1"><b style="text-align:center">Fechar</b></button>`;
-  $('#panel').onclick = e => { const b = e.target.closest('.it'); if(!b) return; $('#sheet').hidden = true; const it = items[+b.dataset.i]; if(it) it.f(); };
+  $('#panel').onclick = e => { const b = e.target.closest('.it'); if(!b) return; $('#sheet').hidden = true; const it = items[+b.dataset.i]; if(it && it.f) it.f(); };
   $('#sheet').hidden = false;
 }
 $('#sheet').onclick = e => { if(e.target.id === 'sheet') $('#sheet').hidden = true; };
@@ -661,12 +665,12 @@ $('#btSort').onclick = () => { const o = {mod:'Última alteração', cri:'Data d
 $('#btMenu').onclick = () => {
   const nTrash = one("select count(*) n from note where is_deleted='true'").n;
   sheet('Menu', [
-    trash ? {t:'Voltar para as notas', f:() => { trash = false; renderList(); }} : {t:'Lixeira', s:String(nTrash), f:() => { trash = true; renderList(); }},
+    {t:'Importar notas', s:'arquivo do BasicNote (.db)', file:1},
+    {t:'Exportar notas', s:cfg.lastExport ? 'último: ' + fmt(cfg.lastExport) : 'ainda não exportou', f:exportDb},
     {t:'Categorias', f:catSheet},
-    {t:'Exportar backup (BasicNoteDB.db)', s:cfg.lastExport ? 'último: ' + fmt(cfg.lastExport) : 'nunca', f:exportDb},
-    {t:'Abrir backup do BasicNote', f:pickFile},
+    trash ? {t:'Voltar para as notas', f:() => { trash = false; renderList(); }} : {t:'Lixeira', s:String(nTrash), f:() => { trash = true; renderList(); }},
     {t:'Aparência do texto', f:lookSheet},
-  ], 'As notas ficam guardadas só neste aparelho. Exporte um backup de vez em quando.');
+  ], 'As notas ficam guardadas só neste aparelho. Exporte de vez em quando para ter uma cópia; o arquivo exportado também abre no BasicNote.');
 };
 
 function catSheet(){
@@ -694,17 +698,32 @@ function lookSheet(){
 
 /* ---------- Importar / exportar ---------- */
 function pickFile(){ $('#file').value = ''; $('#file').click(); }
+function readFile(f){            // lê o arquivo; tenta de dois jeitos porque alguns celulares falham no primeiro
+  const viaReader = () => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error || new Error('falha na leitura')); r.readAsArrayBuffer(f); });
+  return (f.arrayBuffer ? f.arrayBuffer().catch(viaReader) : viaReader());
+}
 $('#file').onchange = async e => {
-  const f = e.target.files[0]; if(!f) return;
+  const f = e.target.files && e.target.files[0]; if(!f) return;
+  let passo = 'ler o arquivo';
   try{
-    const bytes = new Uint8Array(await f.arrayBuffer());
+    toast('Abrindo ' + f.name + '…');
+    const bytes = new Uint8Array(await readFile(f));
+    if(!bytes.length) throw new Error('O arquivo veio vazio. Se ele está no iCloud ou no WhatsApp, salve primeiro em Arquivos > No meu iPhone e tente de novo.');
+    passo = 'abrir as notas';
     const novo = validate(bytes);
     const n = novo.exec('select count(*) from note')[0].values[0][0];
     const tem = one('select count(*) n from note').n;
     if(tem && !confirm(`Abrir "${f.name}" com ${n} notas?\n\nIsso SUBSTITUI as ${tem} notas que estão neste aparelho. Se quiser guardá-las, cancele e exporte um backup antes.`)){ novo.close(); return; }
-    db.close(); db = novo; dirty = true; await persistNow();
-    cat = 'all'; trash = false; unlocked.clear(); $('#q').value = ''; renderList(); toast(n + ' notas carregadas');
-  }catch(err){ alert(err.message || String(err)); }
+    try{ db.close(); }catch(_){}
+    db = novo; cat = 'all'; trash = false; unlocked.clear(); $('#q').value = ''; renderList();
+    passo = 'guardar no aparelho';
+    dirty = true; clearTimeout(pTimer); await idbSet('db', db.export()); dirty = false;
+    toast(n + ' notas carregadas');
+  }catch(err){
+    const msg = (err && (err.message || err.name)) || String(err);
+    if(passo === 'guardar no aparelho') alert('As notas abriram, mas não consegui guardar no aparelho (' + msg + '). Se estiver em aba anônima/privada, abra o app pela tela inicial ou em aba normal.');
+    else alert('Não consegui ' + passo + '.\n\n' + msg + '\n\nArquivo: ' + f.name + ' (' + f.size + ' bytes)');
+  }
 };
 async function exportDb(){
   saveNote();
