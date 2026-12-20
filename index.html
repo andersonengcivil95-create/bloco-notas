@@ -30,10 +30,10 @@ body{background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacS
   overscroll-behavior-y:none}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 input,textarea,select{font:inherit;color:inherit}
-.screen{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg)}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg);overflow:hidden}
 .screen[hidden]{display:none}
 header{padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;display:flex;align-items:center;gap:6px;flex:none}
-header h1{font-size:22px;margin:0 4px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header h1{min-width:0;font-size:22px;margin:0 4px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ib{min-width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;padding:0 8px}
 .ib:active{background:var(--chip)}
 .ib.txt{font-size:16px;color:var(--accent);font-weight:600}
@@ -87,6 +87,29 @@ body.nowrap #edContent{white-space:pre;overflow-x:auto}
 #trPend button[hidden]{display:none}
 #btCk{position:relative}
 #btCk[data-n]:not([data-n=""])::after{content:attr(data-n);position:absolute;top:-5px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:var(--danger);color:#fff;font-size:11px;line-height:18px;text-align:center;padding:0 4px}
+#trViewRow{display:flex;gap:8px;width:100%;align-items:center}
+#trViewRow[hidden]{display:none}
+#trViewRow span{min-width:0;flex:1;font-size:13px;color:var(--mute);line-height:1.25}
+.setnav{flex:none;display:flex;gap:8px;align-items:center;padding:8px 12px calc(env(safe-area-inset-bottom) + 8px);background:var(--card);border-top:1px solid var(--line)}
+.setnav[hidden]{display:none}
+.setnav button{height:44px;padding:0 12px;border-radius:10px;background:var(--chip);font-weight:600;font-size:14px;white-space:nowrap}
+.setnav button:disabled{opacity:.35}
+.setnav #setPos{min-width:0;flex:1;background:none;font-weight:500;color:var(--mute);overflow:hidden;text-overflow:ellipsis}
+.setrow{display:flex;gap:6px;margin-bottom:8px}
+.setrow button{background:var(--card);border:1px solid var(--line);border-radius:12px;min-width:42px;height:auto;font-size:16px}
+.setrow button:disabled{opacity:.3}
+.setrow .go{flex:1;min-width:0;text-align:left;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.setrow .go b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.setrow .go small{color:var(--mute);font-size:13px}
+.chip.rep{background:none;border:1px solid var(--accent);color:var(--accent);font-weight:600}
+#printArea{display:none}
+@media print{
+  body>*{display:none !important}
+  body{background:#fff;color:#000}
+  #printArea{display:block !important;padding:0;font-size:12pt;color:#000}
+  #printArea h1{font-size:18pt;margin:0 0 12pt}
+  #printArea pre{white-space:pre-wrap;font-size:12pt;line-height:1.45;margin:0}
+}
 .cksec{margin:12px 4px 8px;font-size:14px;line-height:1.5}
 .cksec small{color:var(--mute)}
 .ckit{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--danger);border-radius:12px;padding:10px 12px;margin-bottom:8px}
@@ -99,7 +122,7 @@ body.nowrap #edContent{white-space:pre;overflow-x:auto}
 .trbar button{height:40px;padding:0 10px;border-radius:10px;background:var(--chip);font-weight:600;white-space:nowrap;font-size:14px}
 .trbar button:active{background:var(--accent);color:var(--accent-ink)}
 .trbar button:disabled{opacity:.35}
-.trbar #trLbl{flex:1;text-align:center;font-size:15px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trbar #trLbl{min-width:0;font-weight:500;flex:1;text-align:center;font-size:15px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ib.on{background:var(--chip);color:var(--accent)}
 .cl{margin-top:8px}
 .cl .row{display:flex;align-items:center;gap:8px;padding:3px 0}
@@ -147,6 +170,7 @@ label.big{cursor:pointer}
     <span id="selN">0 selecionadas</span>
     <button id="selAll">Todas</button>
     <button id="selRest" hidden>Restaurar</button>
+    <button id="selRep">Repertório</button>
     <button id="selDel" class="danger">Apagar</button>
   </div>
 </div>
@@ -156,13 +180,14 @@ label.big{cursor:pointer}
   <header>
     <button class="ib txt" id="btBack">‹ Notas</button>
     <span style="flex:1"></span>
+    <button class="ib" id="btMais" aria-label="Mais opções">⋯</button>
     <button class="ib" id="btFav" aria-label="Favorita">☆</button>
     <button class="ib" id="btCheck" aria-label="Adicionar lista">☑</button>
     <button class="ib" id="btDel" aria-label="Excluir">🗑</button>
   </header>
   <div class="trbar" id="trBar" hidden>
     <button id="trDown" aria-label="Descer meio tom">− Descer</button>
-    <span id="trLbl">Tom</span>
+    <button id="trLbl" aria-label="Tom, cantores e capotraste">Tom ▾</button>
     <button id="trUp" aria-label="Subir meio tom">Subir +</button>
     <button id="btCk">Conferir</button>
     <div id="trPend" hidden>
@@ -170,6 +195,7 @@ label.big{cursor:pointer}
       <button id="trRepl">Substituir</button>
       <button id="trUndo">Desfazer</button>
     </div>
+    <div id="trViewRow" hidden><span id="trViewTxt"></span><button id="trBack">Tom original</button></div>
   </div>
   <div class="edbody">
     <input id="edTitle" type="text" placeholder="Título" maxlength="50" autocomplete="off">
@@ -179,7 +205,9 @@ label.big{cursor:pointer}
     <div class="cl" id="edCl"></div>
     <div class="imgs" id="edImgs"></div>
   </div>
+  <div class="setnav" id="setNav" hidden><button id="setPrev">‹ Anterior</button><button id="setPos"></button><button id="setNext">Próxima ›</button></div>
 </div>
+<div id="printArea"></div>
 
 <div class="sheet" id="sheet" hidden><div class="panel" id="panel"></div></div>
 <div class="toast" id="toast" hidden></div>
@@ -242,6 +270,7 @@ function validate(bytes){
     const names = t.exec("select name from sqlite_master where type='table'")[0]?.values.map(v => v[0]) || [];
     if(!names.includes('note') || !names.includes('category')) throw new Error('O arquivo não tem as tabelas de notas do BasicNote.');
     if(!names.includes('checklist')) t.run("CREATE TABLE checklist(checklist_id integer primary key autoincrement, note integer default 0, content varchar(300) default '', is_checked boolean default 'false', rank integer default 0)");
+    ensureExtra(t);
     if(!names.includes('images')) t.run("CREATE TABLE images(images_id integer primary key autoincrement, note integer default 0, img blob, rank integer default 0)");
   }catch(e){ t.close(); throw e; }
   return t;
@@ -259,7 +288,7 @@ function renderChips(){
   const known = new Set(cs.map(c => c.category_id));
   const orphan = Object.keys(cnt).filter(k => !known.has(+k)).reduce((a, k) => a + cnt[k], 0);
   const semCat = cs.find(c => /^sem categoria$/i.test(c.category_name.trim()));
-  let h = `<button class="chip ${cat==='all'?'on':''}" data-c="all">Todas<small>${total}</small></button>`;
+  let h = `<button class="chip rep" data-c="rep">♫ Repertórios</button><button class="chip ${cat==='all'?'on':''}" data-c="all">Todas<small>${total}</small></button>`;
   h += `<button class="chip ${cat==='fav'?'on':''}" data-c="fav">★ Favoritas</button>`;
   for(const c of cs){
     const n = (cnt[c.category_id] || 0) + (semCat && c.category_id === semCat.category_id ? orphan : 0);
@@ -310,7 +339,8 @@ function renderList(){
 }
 
 $('#chips').onclick = e => { const b = e.target.closest('.chip'); if(!b) return;
-  const v = b.dataset.c; const id = (v === 'all' || v === 'fav') ? v : +v;
+  const v = b.dataset.c; if(v === 'rep'){ setsSheet(); return; }
+  const id = (v === 'all' || v === 'fav') ? v : +v;
   if(typeof id === 'number'){ const c = one('select * from category where category_id=?', [id]);
     if(c && catLocked(c)){ const s = prompt('Senha da categoria "' + c.category_name + '":'); if(s === null) return;
       if(s !== c.password){ toast('Senha incorreta'); return; } unlocked.add('c' + id); } }
@@ -319,7 +349,7 @@ $('#list').onclick = e => { const b = e.target.closest('.note'); if(!b) return;
   if(lpFired){ lpFired = false; return; }
   const id = +b.dataset.id;
   if(sel){ sel.has(id) ? sel.delete(id) : sel.add(id); b.classList.toggle('on', sel.has(id)); selInfo(); }
-  else openNote(id); };
+  else { setCtx = null; openNote(id); } };
 
 /* ---------- Cifra e Letra da mesma música ---------- */
 // A letra é uma nota comum na categoria de letras (como já era no BasicNote: "Casa do Pai LETRA"),
@@ -376,10 +406,14 @@ function selInfo(){
   $('#btSel').textContent = on ? 'Cancelar' : 'Selecionar';
   $('#selN').textContent = n + (n === 1 ? ' selecionada' : ' selecionadas');
   $('#selDel').textContent = trash ? 'Excluir de vez' : 'Apagar'; $('#selRest').hidden = !trash;
-  $('#selDel').disabled = $('#selRest').disabled = !n;
+  $('#selDel').disabled = $('#selRest').disabled = $('#selRep').disabled = !n;
+  $('#selRep').hidden = trash; $('#selRep').textContent = selTarget ? 'Adicionar' : 'Repertório'; $('#selDel').hidden = !!selTarget;
 }
 function selStart(id){ sel = new Set(id ? [id] : []); renderList(); selInfo(); }
-function selStop(){ sel = null; renderList(); selInfo(); }
+function selStop(){ sel = null; selTarget = null; renderList(); selInfo(); }
+$('#selRep').onclick = () => { const ids = [...sel]; if(!ids.length) return;
+  if(selTarget){ const sid = selTarget; setAdd(sid, ids); selStop(); setSheet(sid); }
+  else chooseSet(ids, 0, 0, () => selStop()); };
 $('#btSel').onclick = () => sel ? selStop() : selStart();
 $('#selAll').onclick = () => { const ids = [...document.querySelectorAll('#list .note')].map(b => +b.dataset.id);
   const todas = ids.length && ids.every(i => sel.has(i)); ids.forEach(i => todas ? sel.delete(i) : sel.add(i)); renderList(); selInfo(); };
@@ -400,7 +434,7 @@ $('#list').addEventListener('pointermove', e => { if(lpXY && Math.hypot(e.client
 for(const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('#list').addEventListener(ev, () => clearTimeout(lpT));
 $('#list').addEventListener('scroll', () => clearTimeout(lpT), {passive:true});
 $('#list').addEventListener('contextmenu', e => { if(e.target.closest('.note')) e.preventDefault(); });
-$('#btNew').onclick = () => { $('#q').value = ''; openNote(null); };     // nota nova, já na categoria que estiver aberta
+$('#btNew').onclick = () => { $('#q').value = ''; setCtx = null; openNote(null); };     // nota nova, já na categoria que estiver aberta
 let qT; $('#q').oninput = () => { clearTimeout(qT); qT = setTimeout(renderList, 150); };
 
 /* ---------- Editor ---------- */
@@ -432,12 +466,12 @@ function openNote(id, semHistorico, novo){
   fillCatSelect(cur.category);
   $('#edWhen').textContent = id ? 'Editada em ' + fmt(n.modifiedTime) : 'Nova nota';
   $('#btFav').textContent = cur.fav ? '★' : '☆';
-  $('#btDel').textContent = cur.deleted ? '⋯' : '🗑';
+  $('#btDel').textContent = cur.deleted ? '♻' : '🗑';
   renderChecklist(); renderImgs();
   $('#scEdit').hidden = false; $('#scList').hidden = true;
   $('.edbody').scrollTop = 0; trReset(); grow();
   if(!id) (cur.title ? $('#edContent') : $('#edTitle')).focus();     // direto no toque, para o teclado do celular abrir
-  segUpdate();
+  segUpdate(); setNavUpdate();
   if(!semHistorico) history.pushState({ed:1}, '');
 }
 const semTitulo = (title, content) => title.trim() ? '' : content.trim().slice(0, 50);
@@ -469,10 +503,10 @@ $('#edTitle').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preven
 $('#edCat').onchange = () => { cur.category = +$('#edCat').value; if(cur.id) run('update note set category=?, modifiedTime=? where note_id=?', [cur.category, now(), cur.id]); };
 $('#btFav').onclick = () => { cur.fav = !cur.fav; $('#btFav').textContent = cur.fav ? '★' : '☆';
   if(cur.id) run('update note set favorites=? where note_id=?', [cur.fav ? 'true' : 'false', cur.id]); };
-function closeEditor(){ saveNote(); cur = null; $('#scEdit').hidden = true; $('#scList').hidden = false; renderList(); persistNow(); }
+function closeEditor(){ saveNote(); cur = null; setCtx = null; trOrig = null; trView = false; $('#setNav').hidden = true; $('#edContent').readOnly = $('#edTitle').readOnly = false; $('#scEdit').hidden = true; $('#scList').hidden = false; renderList(); persistNow(); }
 $('#btBack').onclick = () => history.back();
 window.onpopstate = () => { if(!$('#sheet').hidden){ $('#sheet').hidden = true; return; }
-  if(cur && trPending()){ history.pushState({ed:1}, ''); askPending(); return; }
+  if(cur && trPending() && !trView){ history.pushState({ed:1}, ''); askPending(); return; }
   if(cur) closeEditor(); };
 function leave(){ trOrig = null; history.back(); }
 $('#btDel').onclick = () => {
@@ -548,43 +582,75 @@ function trLine(line, n){
 }
 const trText = (t, n) => t.split('\n').map(l => trLine(l, n)).join('\n');
 
-/* ----- transposição: muda só na tela; a nota original fica intacta até você escolher ----- */
-let trOrig = null, trN = 0;       // texto de antes da transposição e quantos semitons já foram
+/* ----- tom da música: muda só na tela; a nota original fica intacta até você escolher ----- */
+let trOrig = null, trN = 0;       // texto original (antes de mexer no tom) e quantos semitons a música subiu
+let trCapo = 0;                   // casa do capotraste (0 = sem): os acordes aparecem nas formas que o violão faz
+let trView = false;               // true = só para ler (tom de um cantor, do repertório ou capotraste): nada é gravado
+let trWho = '';                   // nome do cantor cujo tom está na tela
+let trPartial = false;            // só um trecho foi transposto (o tom da música inteira deixa de ser um número só)
 const trPending = () => !!(trOrig && cur && cur.id);
+const keyOf = t => analyze(t).secs.find(s => s.key != null) || null;
+function tomDe(base, semis){      // nome do tom de um texto depois de subir "semis" semitons
+  const k = keyOf(base); if(!k) return semis ? (semis > 0 ? '+' : '') + semis : '';
+  const nm = NAMES[cfg.names], pc = (((k.key + semis) % 12) + 12) % 12;
+  return k.minor ? nm[(pc + 9) % 12] + 'm' : nm[pc];
+}
 function trLabel(){
   if(!cur) return;
-  const a = analyze($('#edContent').value), k = a.secs.find(s => s.key != null), n = a.secs.reduce((t, s) => t + s.chs.length, 0);
-  let antes = '';
-  if(trOrig){ const k0 = analyze(trOrig.content).secs.find(s => s.key != null); if(k0 && k && keyLabel(k0) !== keyLabel(k)) antes = ' (era ' + keyLabel(k0) + ')'; }
-  $('#trLbl').innerHTML = k ? 'Tom <b>' + keyLabel(k) + '</b>' + antes : 'Tom';
+  const v = $('#edContent').value, a = analyze(v), n = a.secs.reduce((t, s) => t + s.chs.length, 0);
+  const base = trOrig && !trPartial ? trOrig.content : v, soando = trOrig && !trPartial ? tomDe(base, trN) : tomDe(v, 0), era = trOrig ? tomDe(trOrig.content, 0) : '';
+  $('#trLbl').innerHTML = (soando ? 'Tom <b>' + esc(soando) + '</b>' : 'Tom') + (trCapo ? ' · capo ' + trCapo : (trOrig && era && era !== soando ? ' (era ' + esc(era) + ')' : '')) + ' ▾';
   $('#trBar').hidden = n < 2 && !trOrig;
-  $('#trPend').hidden = !trOrig; $('#trSaveNew').hidden = !cur.id; $('#trRepl').hidden = !cur.id;
+  $('#trPend').hidden = !trOrig || trView; $('#trSaveNew').hidden = !cur.id; $('#trRepl').hidden = !cur.id;
+  $('#trViewRow').hidden = !(trOrig && trView);
+  $('#trViewTxt').textContent = trCapo ? 'Capotraste na ' + trCapo + 'ª casa: toque as formas de ' + tomDe(base, trN - trCapo) + (trWho ? ' · ' + trWho : '')
+    : trWho ? 'Tom de ' + trWho : setCtx ? 'Tom deste repertório' : 'Tom só para leitura';
+  $('#edContent').readOnly = $('#edTitle').readOnly = !!(trOrig && trView);
   const q = a.issues.filter(g => !g.mild).length; $('#btCk').dataset.n = q || '';
   segUpdate();
 }
-function trReset(){ trOrig = null; trN = 0; ckKey = null; trLabel(); }
-function transpose(n){
+function trReset(){ trOrig = null; trN = 0; trCapo = 0; trView = false; trWho = ''; trPartial = false; ckKey = null; trLabel(); }
+function trRender(){              // mostra o original subido trN semitons, nas formas do capotraste
+  if(!trOrig) return;
+  const d = trN - trCapo;
+  $('#edContent').value = d === 0 ? trOrig.content : trText(trOrig.content, d);
+  $('#edTitle').value = trN === 0 ? trOrig.title : trLine(trOrig.title, trN).slice(0, 50);
+  grow();
+}
+function trStart(){ if(!trOrig){ saveNote(); trOrig = {title:$('#edTitle').value, content:$('#edContent').value}; } }
+function trApply(semis, capo, view, who){     // vai direto para um tom (cantor, repertório, capotraste)
+  if(!cur) return;
+  if(trPartial){ $('#edTitle').value = trOrig.title; $('#edContent').value = trOrig.content; trPartial = false; }
+  if(semis === 0 && !capo){ if(trOrig){ $('#edTitle').value = trOrig.title; $('#edContent').value = trOrig.content; } trOrig = null; trN = 0; trCapo = 0; trView = false; trWho = ''; grow(); trLabel(); setRemember(); return; }
+  trStart(); trN = semis; trCapo = capo || 0; trView = !!view || !!capo; trWho = who || '';
+  trRender(); if(!cur.id) saveNote(); trLabel(); setRemember();
+}
+function transpose(n){            // botões Descer / Subir
   if(!cur) return;
   const ta = $('#edContent'), ti = $('#edTitle'), v = ta.value;
   let a = ta.selectionStart, b = ta.selectionEnd;
-  if(!trOrig){ saveNote(); trOrig = {title:ti.value, content:v}; }
-  if(a !== b){                                   // só o trecho selecionado (linhas inteiras)
+  if(a !== b && !trView && !trCapo && !setCtx){   // só o trecho selecionado (linhas inteiras)
+    trStart(); trPartial = true;
     a = v.lastIndexOf('\n', a - 1) + 1; const e = v.indexOf('\n', b > a && v[b - 1] === '\n' ? b - 1 : b); b = e < 0 ? v.length : e;
     const mid = trText(v.slice(a, b), n);
     ta.value = v.slice(0, a) + mid + v.slice(b); ta.setSelectionRange(a, a + mid.length);
-  } else {
-    ta.value = trText(v, n); ti.value = trLine(ti.value, n).slice(0, 50); trN += n;
-    ta.setSelectionRange(a, a);
+    grow(); if(!cur.id) saveNote(); trLabel(); return;
   }
-  grow(); if(!cur.id) saveNote(); trLabel();
+  if(trPartial){                                  // já havia trecho alterado: continua somando em cima do que está na tela
+    ta.value = trText(v, n); ti.value = trLine(ti.value, n).slice(0, 50); trN += n; grow(); trLabel(); return;
+  }
+  if(trN + n === 0 && !trCapo){ trApply(0, 0); return; }
+  trStart(); trN += n; if(setCtx) trView = true; if(trView && !trCapo && !setCtx) trWho = '';
+  trRender(); if(!cur.id) saveNote(); trLabel(); setRemember();
 }
-function trUndo(){ if(!trOrig) return; $('#edTitle').value = trOrig.title; $('#edContent').value = trOrig.content; trOrig = null; trN = 0; grow(); saveNote(); trLabel(); }
-function trReplace(){ trOrig = null; trN = 0; saveNote(); trLabel(); toast('Nota original substituída'); }
+function trUndo(){ if(!trOrig) return; $('#edTitle').value = trOrig.title; $('#edContent').value = trOrig.content; trOrig = null; trN = 0; trCapo = 0; trView = false; trWho = ''; trPartial = false; grow(); saveNote(); trLabel(); setRemember(); }
+function trReplace(){ trOrig = null; trN = 0; trCapo = 0; trView = false; trPartial = false; saveNote(); trLabel(); toast('Nota original substituída'); }
 function trSaveNew(){
   if(!trPending()){ trReplace(); return; }
+  if(trCapo){ trCapo = 0; trRender(); }           // a versão nova é gravada no tom que soa, sem as formas do capotraste
   const content = $('#edContent').value; let title = $('#edTitle').value;
   if(title === trOrig.title){                    // título sem o tom: acrescenta o tom novo para diferenciar
-    const k = analyze(content).secs.find(s => s.key != null), suf = ' (' + (k ? keyLabel(k) : 'transp.') + ')';
+    const k = keyOf(content), suf = ' (' + (k ? keyLabel(k) : 'transp.') + ')';
     title = title.trim().slice(0, 50 - suf.length) + suf;
   }
   const t = now(), r = (one('select max(rank) m from note').m || 0) + 1;
@@ -593,22 +659,163 @@ function trSaveNew(){
   const id = lastId(); persist();
   cur = {id, title, content, category:cur.category, fav:false, deleted:false};
   $('#edTitle').value = title; $('#btFav').textContent = '☆'; $('#btDel').textContent = '🗑'; $('#edWhen').textContent = 'Nova versão salva';
-  trOrig = null; trN = 0; renderChecklist(); renderImgs(); trLabel(); toast('Nova versão salva. A original continua como estava.');
+  trOrig = null; trN = 0; trView = false; trWho = ''; trPartial = false; setCtx = null; setNavUpdate();
+  renderChecklist(); renderImgs(); trLabel(); toast('Nova versão salva. A original continua como estava.');
 }
 function askPending(){
-  sheet('Transposição ainda não salva', [
+  sheet('Mudança de tom ainda não salva', [
     {t:'Salvar como nova versão', s:'mantém a original', f:() => { trSaveNew(); history.back(); }},
     {t:'Substituir a original', f:() => { trReplace(); history.back(); }},
-    {t:'Descartar a transposição', danger:1, f:() => { trUndo(); history.back(); }},
-  ], 'A nota original não foi alterada. O que fazer com a versão transposta?');
+    {t:'Descartar a mudança de tom', danger:1, f:() => { trUndo(); history.back(); }},
+  ], 'A nota original não foi alterada. O que fazer com a versão no tom novo?');
+}
+/* tom por cantor e capotraste */
+function cantores(){ return cur && cur.id ? all('select * from x_tom where note=? order by nome collate nocase', [cur.id]) : []; }
+function tomSheet(){
+  if(!cur) return;
+  const base = trOrig && !trPartial ? trOrig.content : $('#edContent').value, cs = cantores(), its = [];
+  if(trOrig) its.push({t:'Voltar ao tom original', s:tomDe(trOrig.content, 0), f:() => trApply(0, 0)});
+  for(const c of cs) its.push({t:'Tom de ' + c.nome, s:tomDe(base, c.semis) + (c.capo ? ' · capo ' + c.capo : ''), f:() => trApply(c.semis, c.capo, true, c.nome)});
+  its.push({t:'Guardar este tom para um cantor', s:tomDe(base, trOrig && !trPartial ? trN : 0) + (trCapo ? ' · capo ' + trCapo : ''), f:() => {
+    if(!cur.id){ toast('Escreva a música primeiro.'); return; }
+    if(trPartial){ toast('Desfaça a mudança de trecho antes de guardar o tom.'); return; }
+    const nome = (prompt('Nome do cantor (ex.: Amanda):') || '').trim().slice(0, 30); if(!nome) return;
+    db.run('delete from x_tom where note=? and nome=? collate nocase', [cur.id, nome]);
+    run('insert into x_tom(note,nome,semis,capo) values(?,?,?,?)', [cur.id, nome, trN, trCapo]);
+    if(trOrig){ trView = true; trWho = nome; } trLabel(); toast('Tom de ' + nome + ' guardado'); }});
+  its.push({t:'Capotraste', s:trCapo ? trCapo + 'ª casa' : 'sem', f:capoSheet});
+  if(trOrig && cur.id) its.push({t:'Salvar este tom como nova nota', f:trSaveNew});
+  if(cs.length) its.push({t:'Apagar um cantor', f:() => sheet('Apagar qual cantor?', cs.map(c => ({t:c.nome, danger:1, f:() => { run('delete from x_tom where id=?', [c.id]); toast('Apagado'); }})))});
+  sheet('Tom desta música', its, 'Os tons guardados e o capotraste não mudam a cifra original: só mostram a música no tom escolhido.');
+}
+function capoSheet(){
+  if(trPartial){ toast('Desfaça a mudança de trecho antes de usar o capotraste.'); return; }
+  const base = trOrig ? trOrig.content : $('#edContent').value, facil = new Set(['C','G','D','A','E','Am','Em','Dm']), its = [];
+  its.push({t:(trCapo ? '' : '✓ ') + 'Sem capotraste', f:() => trApply(trN, 0, trView && !!(trWho || setCtx), trWho)});
+  for(let c = 1; c <= 7; c++){ const f = tomDe(base, trN - c);
+    its.push({t:(trCapo === c ? '✓ ' : '') + c + 'ª casa', s:'formas de ' + f + (facil.has(f) ? ' · mais fácil' : ''), f:() => trApply(trN, c, true, trWho)}); }
+  sheet('Capotraste', its, 'A música continua soando em ' + tomDe(base, trN) + '. Com o capotraste, o violão toca as formas indicadas.');
 }
 // pointerdown com preventDefault: o toque no botão não tira a seleção do texto
 for(const id of ['trDown', 'trUp']) $('#' + id).addEventListener('pointerdown', e => e.preventDefault());
 $('#trDown').onclick = () => transpose(-1);
 $('#trUp').onclick = () => transpose(1);
+$('#trLbl').onclick = tomSheet;
+$('#trBack').onclick = () => trApply(0, 0);
 $('#trUndo').onclick = trUndo;
 $('#trSaveNew').onclick = trSaveNew;
-$('#trRepl').onclick = () => { if(confirm('Substituir a nota original pela versão transposta?')) trReplace(); };
+$('#trRepl').onclick = () => { if(confirm('Substituir a nota original pela versão no tom novo?')) trReplace(); };
+
+/* ---------- Repertórios (lista de músicas do culto, na ordem) ---------- */
+let setCtx = null;                // repertório aberto no editor: {id, i}
+let selTarget = null;             // repertório que vai receber as notas marcadas na lista
+function ensureExtra(d){          // tabelas próprias do app, dentro do mesmo arquivo; o BasicNote as ignora
+  d.run("create table if not exists x_setlist(id integer primary key autoincrement, nome text default '', criado text default '', rank integer default 0)");
+  d.run("create table if not exists x_setlist_item(id integer primary key autoincrement, setlist integer, note integer, pos integer default 0, semis integer default 0, capo integer default 0)");
+  d.run("create table if not exists x_tom(id integer primary key autoincrement, note integer, nome text default '', semis integer default 0, capo integer default 0)");
+}
+const setList = () => all("select s.*, (select count(*) from x_setlist_item i join note n on n.note_id=i.note where i.setlist=s.id and n.is_deleted<>'true') n from x_setlist s order by s.id desc");
+const setItems = sid => all("select i.id,i.note,i.semis,i.capo,n.title,n.no_title,n.content from x_setlist_item i join note n on n.note_id=i.note where i.setlist=? and n.is_deleted<>'true' order by i.pos,i.id", [sid]);
+const itemTom = it => tomDe(it.content, it.semis) + (it.capo ? ' · capo ' + it.capo : '');
+function setNew(){
+  const d = new Date(), z = n => String(n).padStart(2, '0');
+  const nome = (prompt('Nome do repertório:', 'Culto ' + z(d.getDate()) + '/' + z(d.getMonth() + 1)) || '').trim().slice(0, 60); if(!nome) return null;
+  run('insert into x_setlist(nome,criado) values(?,?)', [nome, now()]); return lastId();
+}
+function setAdd(sid, ids, semis, capo){
+  const tem = new Set(all('select note from x_setlist_item where setlist=?', [sid]).map(r => r.note));
+  let pos = one('select max(pos) m from x_setlist_item where setlist=?', [sid]).m || 0, n = 0;
+  for(const id of ids){ if(tem.has(id)) continue; db.run('insert into x_setlist_item(setlist,note,pos,semis,capo) values(?,?,?,?,?)', [sid, id, ++pos, semis || 0, capo || 0]); n++; }
+  persist(); return n;
+}
+function setsSheet(){
+  const ls = setList();
+  let h = '<h2>Repertórios</h2><div class="hint">Monte a lista de músicas do culto, na ordem. Depois é só abrir e passar de uma para a outra.</div>';
+  h += '<button class="it" data-a="novo"><b>+ Novo repertório</b></button>';
+  for(const s of ls) h += `<button class="it" data-s="${s.id}"><b>${esc(s.nome)}</b><small>${s.n} música${s.n === 1 ? '' : 's'}</small></button>`;
+  h += '<button class="it" data-a="fechar"><b style="text-align:center">Fechar</b></button>';
+  const p = $('#panel'); p.innerHTML = h; p.scrollTop = 0;
+  p.onclick = e => { const b = e.target.closest('.it'); if(!b) return;
+    if(b.dataset.a === 'fechar'){ $('#sheet').hidden = true; return; }
+    if(b.dataset.a === 'novo'){ const id = setNew(); if(id) setSheet(id); return; }
+    setSheet(+b.dataset.s); };
+  $('#sheet').hidden = false;
+}
+function setSheet(sid){
+  const s = one('select * from x_setlist where id=?', [sid]); if(!s){ setsSheet(); return; }
+  const its = setItems(sid);
+  let h = `<h2>${esc(s.nome)}</h2>`;
+  if(!its.length) h += '<div class="hint">Este repertório ainda está vazio.</div>';
+  its.forEach((it, i) => { h += `<div class="setrow"><button class="go" data-i="${i}"><b>${i + 1}. ${esc(noteTitle(it))}</b><small>${esc(itemTom(it))}</small></button>
+    <button data-up="${i}" ${i ? '' : 'disabled'} aria-label="Subir">↑</button><button data-dn="${i}" ${i < its.length - 1 ? '' : 'disabled'} aria-label="Descer">↓</button><button data-rm="${i}" aria-label="Tirar">✕</button></div>`; });
+  h += '<button class="it" data-a="add"><b>+ Adicionar músicas</b></button>';
+  if(its.length) h += '<button class="it" data-a="enviar"><b>Enviar a lista</b><small>WhatsApp</small></button>';
+  h += '<button class="it" data-a="nome"><b>Mudar o nome</b></button><button class="it danger" data-a="apagar"><b>Apagar este repertório</b></button>';
+  h += '<button class="it" data-a="voltar"><b style="text-align:center">‹ Todos os repertórios</b></button>';
+  const p = $('#panel'), y = p.scrollTop; p.innerHTML = h; p.scrollTop = y;
+  const renum = () => setItems(sid).forEach((it, i) => db.run('update x_setlist_item set pos=? where id=?', [i + 1, it.id]));
+  p.onclick = e => { const b = e.target.closest('button'); if(!b) return; const d = b.dataset;
+    if(d.i !== undefined){ $('#sheet').hidden = true; setOpen(sid, +d.i); return; }
+    if(d.up !== undefined || d.dn !== undefined){ renum(); const i = +(d.up ?? d.dn), j = d.up !== undefined ? i - 1 : i + 1;
+      db.run('update x_setlist_item set pos=? where id=?', [j + 1, its[i].id]); run('update x_setlist_item set pos=? where id=?', [i + 1, its[j].id]); setSheet(sid); return; }
+    if(d.rm !== undefined){ run('delete from x_setlist_item where id=?', [its[+d.rm].id]); setSheet(sid); return; }
+    if(d.a === 'add'){ $('#sheet').hidden = true; if(cur) history.back(); setTimeout(() => { trash = false; selTarget = sid; selStart(); toast('Marque as músicas e toque em Adicionar'); }, cur ? 400 : 0); return; }
+    if(d.a === 'enviar'){ shareText(s.nome, s.nome + '\n\n' + its.map((it, i) => (i + 1) + '. ' + noteTitle(it).trim() + (itemTom(it) ? '  (' + itemTom(it) + ')' : '')).join('\n')); return; }
+    if(d.a === 'nome'){ const n = (prompt('Nome do repertório:', s.nome) || '').trim().slice(0, 60); if(n){ run('update x_setlist set nome=? where id=?', [n, sid]); setSheet(sid); } return; }
+    if(d.a === 'apagar'){ if(!confirm('Apagar o repertório "' + s.nome + '"? As músicas não são apagadas.')) return; db.run('delete from x_setlist_item where setlist=?', [sid]); run('delete from x_setlist where id=?', [sid]); setsSheet(); return; }
+    if(d.a === 'voltar'){ setsSheet(); return; } };
+  $('#sheet').hidden = false;
+}
+function setOpen(sid, i){          // abre a música i do repertório, já no tom guardado para ele
+  const its = setItems(sid), it = its[i]; if(!it) return;
+  const jaNoEditor = !!cur; if(jaNoEditor) saveNote();
+  setCtx = {id:sid, i};
+  openNote(it.note, jaNoEditor);
+  if(cur && cur.id === it.note && (it.semis || it.capo)) trApply(it.semis, it.capo, true, '');
+  setNavUpdate();
+}
+function setNavUpdate(){
+  const nav = $('#setNav'); if(!setCtx || !cur){ nav.hidden = true; return; }
+  const its = setItems(setCtx.id), s = one('select nome from x_setlist where id=?', [setCtx.id]);
+  if(!s || !its.length){ setCtx = null; nav.hidden = true; return; }
+  nav.hidden = false; $('#setPos').textContent = (setCtx.i + 1) + ' de ' + its.length + ' · ' + s.nome;
+  $('#setPrev').disabled = setCtx.i <= 0; $('#setNext').disabled = setCtx.i >= its.length - 1;
+}
+function setRemember(){            // dentro do repertório, o tom que ficar na tela é guardado para aquela música
+  if(!setCtx || !cur || trPartial) return;
+  const it = setItems(setCtx.id)[setCtx.i]; if(!it || it.note !== cur.id) return;
+  if(it.semis !== trN || it.capo !== trCapo) run('update x_setlist_item set semis=?, capo=? where id=?', [trN, trCapo, it.id]);
+}
+$('#setPrev').onclick = () => setCtx && setOpen(setCtx.id, setCtx.i - 1);
+$('#setNext').onclick = () => setCtx && setOpen(setCtx.id, setCtx.i + 1);
+$('#setPos').onclick = () => setCtx && setSheet(setCtx.id);
+function chooseSet(ids, semis, capo, depois){     // escolhe em qual repertório colocar as músicas
+  const ls = setList();
+  const por = sid => { const n = setAdd(sid, ids, semis, capo); toast(n ? n + (n > 1 ? ' músicas adicionadas' : ' música adicionada') : 'Já estava no repertório'); if(depois) depois(sid); };
+  sheet('Colocar em qual repertório?', [{t:'+ Novo repertório', f:() => { const id = setNew(); if(id) por(id); }}, ...ls.map(s => ({t:s.nome, s:s.n + ' música' + (s.n === 1 ? '' : 's'), f:() => por(s.id)}))]);
+}
+
+/* ---------- Enviar música / PDF ---------- */
+async function shareText(titulo, texto){
+  try{ if(navigator.share){ await navigator.share({title:titulo, text:texto}); return; } }catch(e){ if(e.name === 'AbortError') return; }
+  try{ await navigator.clipboard.writeText(texto); toast('Texto copiado. Agora é só colar no WhatsApp.'); }
+  catch(_){ prompt('Copie o texto abaixo:', texto); }
+}
+function notaTexto(){ const t = $('#edTitle').value.trim(), itens = [...document.querySelectorAll('#edCl .row')].map(r => (r.querySelector('input[type=checkbox]').checked ? '[x] ' : '[ ] ') + r.querySelector('input[type=text]').value);
+  return {t: t || 'Nota', corpo: $('#edContent').value + (itens.length ? '\n\n' + itens.join('\n') : '')}; }
+function shareNote(){ const n = notaTexto(); shareText(n.t, n.t + '\n\n' + n.corpo); }
+function printNote(){
+  const n = notaTexto();
+  $('#printArea').innerHTML = `<h1>${esc(n.t)}</h1><pre style="font-family:${cfg.mono ? 'ui-monospace,Menlo,Consolas,monospace' : 'inherit'}">${esc(n.corpo)}</pre>`;
+  setTimeout(() => window.print(), 50);
+}
+$('#btMais').onclick = () => { if(!cur) return;
+  sheet('Mais opções', [
+    {t:'Colocar em um repertório', f:() => { saveNote(); if(!cur.id){ toast('Escreva a música primeiro.'); return; } chooseSet([cur.id], trPartial ? 0 : trN, trCapo); }},
+    {t:'Enviar esta música', s:'WhatsApp, texto', f:shareNote},
+    {t:'Salvar em PDF ou imprimir', f:printNote},
+    {t:'Repertórios', f:setsSheet},
+  ]); };
 
 /* ----- conferência da cifra pela escala (campo harmônico) ----- */
 const KEYNAME = ['C','Db','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
@@ -824,7 +1031,7 @@ function readFile(f){            // lê o arquivo; tenta de dois jeitos porque a
   const viaReader = () => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error || new Error('falha na leitura')); r.readAsArrayBuffer(f); });
   return (f.arrayBuffer ? f.arrayBuffer().catch(viaReader) : viaReader());
 }
-const VERSAO = 11;
+const VERSAO = 12;
 async function importBytes(bytes, nome){        // troca as notas do aparelho pelas do arquivo
   let passo = 'abrir as notas';
   try{
@@ -909,7 +1116,7 @@ window.addEventListener('pagehide', () => { if(cur) saveNote(); persistNow(); })
     SQL = await initSqlJs({locateFile: f => f});
     const saved = await idbGet('db');
     if(saved){ try{ db = validate(new Uint8Array(saved)); }catch(e){ console.error(e); } }
-    if(!db){ db = new SQL.Database(); db.run(SCHEMA); }
+    if(!db){ db = new SQL.Database(); db.run(SCHEMA); ensureExtra(db); }
     applyLook(); renderList();
     if(navigator.storage?.persist) navigator.storage.persist();
     if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
