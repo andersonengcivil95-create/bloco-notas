@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Bloco de Notas</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Notas">
+<meta name="theme-color" content="#f6f4ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17171a" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<style>
+:root{
+  --bg:#f6f4ee; --card:#ffffff; --ink:#1d1d1f; --mute:#6e6e73; --line:#e3e0d7;
+  --accent:#b7791f; --accent-ink:#ffffff; --danger:#c0392b; --chip:#ebe7dc;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#17171a; --card:#232327; --ink:#f2f2f4; --mute:#9a9aa2; --line:#34343a;
+    --accent:#e0a94a; --accent-ink:#1b1b1d; --danger:#ff6b5e; --chip:#2c2c31; }
+}
+:root{color-scheme:light dark}
+.panel select{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  overscroll-behavior-y:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input,textarea,select{font:inherit;color:inherit}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg)}
+.screen[hidden]{display:none}
+header{padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;display:flex;align-items:center;gap:6px;flex:none}
+header h1{font-size:22px;margin:0 4px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{min-width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;padding:0 8px}
+.ib:active{background:var(--chip)}
+.ib.txt{font-size:16px;color:var(--accent);font-weight:600}
+.searchrow{padding:0 12px 8px;flex:none}
+.searchrow input{width:100%;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 12px;outline:none}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:0 12px 10px;flex:none;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:7px 13px;border-radius:999px;background:var(--chip);font-size:14px;white-space:nowrap}
+.chip.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.chip small{opacity:.7;margin-left:4px}
+.list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 12px calc(env(safe-area-inset-bottom) + 90px)}
+.note{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 13px;margin-bottom:8px}
+.note:active{opacity:.7}
+.note .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.note .p{color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;min-height:1em}
+.note .m{color:var(--mute);font-size:12px;margin-top:4px;display:flex;gap:8px}
+.note .m span:first-child{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty{color:var(--mute);text-align:center;padding:48px 24px}
+.empty .big{display:inline-block;margin-top:16px;padding:12px 18px;border-radius:12px;background:var(--accent);color:var(--accent-ink);font-weight:600}
+.fab{position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom) + 18px);width:58px;height:58px;border-radius:50%;
+  background:var(--accent);color:var(--accent-ink);font-size:32px;line-height:1;box-shadow:0 4px 14px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center}
+.edbody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px calc(env(safe-area-inset-bottom) + 24px);display:flex;flex-direction:column}
+#edTitle{width:100%;border:0;background:none;font-size:21px;font-weight:700;outline:none;padding:6px 0}
+.edmeta{display:flex;gap:8px;align-items:center;color:var(--mute);font-size:12px;padding:2px 0 8px;border-bottom:1px solid var(--line);margin-bottom:8px}
+.edmeta select{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:4px 6px;font-size:14px;max-width:55%}
+.edmeta span{flex:1;text-align:right}
+#edContent{width:100%;flex:none;min-height:45vh;overflow-y:hidden;border:0;background:none;outline:none;resize:none;padding:0;line-height:1.45;tab-size:4}
+body.mono #edContent{font-family:ui-monospace,Menlo,Consolas,monospace}
+body.nowrap #edContent{white-space:pre;overflow-x:auto}
+.trbar{display:flex;align-items:center;gap:6px;padding:0 12px 8px;flex:none;flex-wrap:wrap}
+#trPend{display:flex;gap:6px;width:100%}
+#trPend[hidden]{display:none}
+#trPend button{flex:1;min-width:0;padding:0 6px}
+#trPend #trSaveNew{flex:2.2;background:var(--accent);color:var(--accent-ink)}
+#trPend button[hidden]{display:none}
+#btCk{position:relative}
+#btCk[data-n]:not([data-n=""])::after{content:attr(data-n);position:absolute;top:-5px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:var(--danger);color:#fff;font-size:11px;line-height:18px;text-align:center;padding:0 4px}
+.cksec{margin:12px 4px 8px;font-size:14px;line-height:1.5}
+.cksec small{color:var(--mute)}
+.ckit{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--danger);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.ckit.mild{border-left-color:var(--accent)}
+.ckit small{color:var(--mute)}
+.ckit .msg{font-size:14px;margin:4px 0 8px}
+.ckit .bts{display:flex;gap:8px;flex-wrap:wrap}
+.ckit .bts button{padding:8px 12px;border-radius:10px;background:var(--chip);font-weight:600;font-size:14px}
+.trbar[hidden]{display:none}
+.trbar button{height:40px;padding:0 10px;border-radius:10px;background:var(--chip);font-weight:600;white-space:nowrap;font-size:14px}
+.trbar button:active{background:var(--accent);color:var(--accent-ink)}
+.trbar button:disabled{opacity:.35}
+.trbar #trLbl{flex:1;text-align:center;font-size:15px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib.on{background:var(--chip);color:var(--accent)}
+.cl{margin-top:8px}
+.cl .row{display:flex;align-items:center;gap:8px;padding:3px 0}
+.cl input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--accent)}
+.cl input[type=text]{flex:1;border:0;border-bottom:1px solid var(--line);background:none;outline:none;padding:6px 0;min-width:0}
+.cl .done input[type=text]{text-decoration:line-through;color:var(--mute)}
+.cl .x{color:var(--mute);min-width:34px;height:34px}
+.addcl{color:var(--accent);padding:10px 0;text-align:left;font-weight:600}
+.imgs img{max-width:100%;border-radius:10px;margin-top:10px;display:block}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.sheet[hidden]{display:none}
+.panel{background:var(--bg);width:100%;max-width:560px;max-height:88vh;overflow-y:auto;border-radius:18px 18px 0 0;padding:8px 14px calc(env(safe-area-inset-bottom) + 14px)}
+.panel h2{font-size:17px;margin:10px 4px}
+.panel .it{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:13px 12px;background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+.panel .it b{flex:1;font-weight:500}
+.panel .it small{color:var(--mute)}
+.panel .it.danger{color:var(--danger)}
+.panel .hint{color:var(--mute);font-size:13px;margin:2px 6px 12px}
+.panel select,.panel input[type=range]{max-width:50%}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translateX(-50%);background:#222;color:#fff;
+  padding:10px 16px;border-radius:999px;font-size:14px;z-index:20;max-width:90%;text-align:center}
+.toast[hidden]{display:none}
+@media (min-width:760px){ .list{padding-left:calc(50% - 360px);padding-right:calc(50% - 360px)} .edbody{padding-left:calc(50% - 360px);padding-right:calc(50% - 360px)} }
+</style>
+</head>
+<body>
+
+<!-- LISTA -->
+<div class="screen" id="scList">
+  <header>
+    <h1 id="hTitle">Notas</h1>
+    <button class="ib" id="btSort" aria-label="Ordenar">⇅</button>
+    <button class="ib" id="btMenu" aria-label="Menu">☰</button>
+  </header>
+  <div class="searchrow"><input id="q" type="search" placeholder="Buscar nas notas" autocomplete="off" autocorrect="off"></div>
+  <div class="chips" id="chips"></div>
+  <div class="list" id="list"></div>
+  <button class="fab" id="btNew" aria-label="Nova nota">+</button>
+</div>
+
+<!-- EDITOR -->
+<div class="screen" id="scEdit" hidden>
+  <header>
+    <button class="ib txt" id="btBack">‹ Notas</button>
+    <span style="flex:1"></span>
+    <button class="ib" id="btFav" aria-label="Favorita">☆</button>
+    <button class="ib" id="btCheck" aria-label="Adicionar lista">☑</button>
+    <button class="ib" id="btDel" aria-label="Excluir">🗑</button>
+  </header>
+  <div class="trbar" id="trBar" hidden>
+    <button id="trDown" aria-label="Descer meio tom">− Descer</button>
+    <span id="trLbl">Tom</span>
+    <button id="trUp" aria-label="Subir meio tom">Subir +</button>
+    <button id="btCk">Conferir</button>
+    <div id="trPend" hidden>
+      <button id="trSaveNew">Salvar como nova versão</button>
+      <button id="trRepl">Substituir</button>
+      <button id="trUndo">Desfazer</button>
+    </div>
+  </div>
+  <div class="edbody">
+    <input id="edTitle" type="text" placeholder="Título" maxlength="50" autocomplete="off">
+    <div class="edmeta"><select id="edCat"></select><span id="edWhen"></span></div>
+    <textarea id="edContent" placeholder="Escreva aqui…" autocapitalize="sentences"></textarea>
+    <div class="cl" id="edCl"></div>
+    <div class="imgs" id="edImgs"></div>
+  </div>
+</div>
+
+<div class="sheet" id="sheet" hidden><div class="panel" id="panel"></div></div>
+<div class="toast" id="toast" hidden></div>
+<input type="file" id="file" hidden>
+
+<script src="sql-wasm.js"></script>
+<script>
+"use strict";
+/* Bloco de Notas compatível com o arquivo de backup do BasicNote (BasicNoteDB.db, SQLite).
+   Tudo fica guardado no próprio aparelho (IndexedDB). Nada é enviado para servidor. */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SCHEMA = `
+CREATE TABLE android_metadata (locale TEXT);
+INSERT INTO android_metadata VALUES('pt_BR');
+CREATE TABLE category(category_id integer primary key autoincrement, category_name varchar(50) default '', rank integer default 0, password varchar(50) default '', team integer default 0);
+CREATE TABLE note(note_id integer primary key autoincrement, title varchar(50) default '', no_title varchar(50) default '', content varchar(300) default '', category integer default 0, rank integer default 0, favorites boolean default 'false', is_selected boolean default 'false', is_deleted boolean default 'false', password varchar(20) default '', createdTime datetime default (datetime('now', 'localtime')), modifiedTime datetime default (datetime('now', 'localtime')), theme integer default 0);
+CREATE TABLE checklist(checklist_id integer primary key autoincrement, note integer default 0, content varchar(300) default '', is_checked boolean default 'false', rank integer default 0);
+CREATE TABLE images(images_id integer primary key autoincrement, note integer default 0, img blob, rank integer default 0);
+PRAGMA user_version=1;`;
+
+let SQL, db;
+let cur = null;                 // nota aberta no editor {id, ...}
+let trash = false;              // vendo a lixeira?
+let cat = 'all';                // filtro de categoria
+const unlocked = new Set();     // categorias/notas com senha já liberadas nesta sessão
+const cfg = Object.assign({sort:'mod', size:16, mono:false, wrap:true, lastExport:'', names:'mix', ckSpell:false},
+                          JSON.parse(localStorage.getItem('bn_cfg') || '{}'));
+const saveCfg = () => localStorage.setItem('bn_cfg', JSON.stringify(cfg));
+
+/* ---------- IndexedDB ---------- */
+function idb(){ return new Promise((ok, no) => { const r = indexedDB.open('blocoNotas', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
+async function idbGet(k){ const d = await idb(); return new Promise((ok, no) => { const r = d.transaction('kv').objectStore('kv').get(k);
+  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
+async function idbSet(k, v){ const d = await idb(); return new Promise((ok, no) => { const t = d.transaction('kv', 'readwrite');
+  t.objectStore('kv').put(v, k); t.oncomplete = ok; t.onerror = () => no(t.error); }); }
+
+let pTimer = null, dirty = false;
+function persist(){ dirty = true; clearTimeout(pTimer); pTimer = setTimeout(persistNow, 300); }
+async function persistNow(){ clearTimeout(pTimer); if(!dirty || !db) return; dirty = false;
+  try{ await idbSet('db', db.export()); }catch(e){ dirty = true; toast('Não consegui salvar: ' + e.message); } }
+
+/* ---------- SQL ---------- */
+function all(sql, p){ const st = db.prepare(sql); const out = []; try{ if(p) st.bind(p); while(st.step()) out.push(st.getAsObject()); } finally{ st.free(); } return out; }
+const one = (sql, p) => all(sql, p)[0];
+function run(sql, p){ db.run(sql, p); persist(); }
+const lastId = () => one('select last_insert_rowid() as id').id;
+function now(){ const d = new Date(), z = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; }
+function fmt(s){ if(!s) return ''; const m = /^(\d{4})-(\d\d)-(\d\d)(?: (\d\d):(\d\d))?/.exec(s); return m ? `${m[3]}/${m[2]}/${m[1]}` + (m[4] ? ` ${m[4]}:${m[5]}` : '') : s; }
+const isT = v => v === 'true' || v === 1 || v === '1' || v === true;
+
+function validate(bytes){
+  const head = new TextDecoder().decode(bytes.slice(0, 15));
+  if(head !== 'SQLite format 3') throw new Error('Este arquivo não é um backup do BasicNote.');
+  const t = new SQL.Database(bytes);
+  try{
+    const names = t.exec("select name from sqlite_master where type='table'")[0]?.values.map(v => v[0]) || [];
+    if(!names.includes('note') || !names.includes('category')) throw new Error('O arquivo não tem as tabelas de notas do BasicNote.');
+    if(!names.includes('checklist')) t.run("CREATE TABLE checklist(checklist_id integer primary key autoincrement, note integer default 0, content varchar(300) default '', is_checked boolean default 'false', rank integer default 0)");
+    if(!names.includes('images')) t.run("CREATE TABLE images(images_id integer primary key autoincrement, note integer default 0, img blob, rank integer default 0)");
+  }catch(e){ t.close(); throw e; }
+  return t;
+}
+
+/* ---------- Lista ---------- */
+function cats(){ return all('select * from category order by rank, category_id'); }
+function catLocked(c){ return c.password && !unlocked.has('c' + c.category_id); }
+function noteTitle(n){ const t = (n.title || '').trim() || (n.no_title || '').trim().split('\n')[0] || (n.content || '').trim().split('\n')[0]; return t || 'Sem título'; }
+
+function renderChips(){
+  const cs = cats();
+  const cnt = {}; all("select category, count(*) n from note where is_deleted<>'true' group by category").forEach(r => cnt[r.category] = r.n);
+  const total = Object.values(cnt).reduce((a, b) => a + b, 0);
+  const known = new Set(cs.map(c => c.category_id));
+  const orphan = Object.keys(cnt).filter(k => !known.has(+k)).reduce((a, k) => a + cnt[k], 0);
+  const semCat = cs.find(c => /^sem categoria$/i.test(c.category_name.trim()));
+  let h = `<button class="chip ${cat==='all'?'on':''}" data-c="all">Todas<small>${total}</small></button>`;
+  h += `<button class="chip ${cat==='fav'?'on':''}" data-c="fav">★ Favoritas</button>`;
+  for(const c of cs){
+    const n = (cnt[c.category_id] || 0) + (semCat && c.category_id === semCat.category_id ? orphan : 0);
+    h += `<button class="chip ${cat===c.category_id?'on':''}" data-c="${c.category_id}">${c.password?'🔒 ':''}${esc(c.category_name)}<small>${n}</small></button>`;
+  }
+  if(!semCat && orphan) h += `<button class="chip ${cat===0?'on':''}" data-c="0">Sem categoria<small>${orphan}</small></button>`;
+  $('#chips').innerHTML = h;
+}
+
+function renderList(){
+  $('#hTitle').textContent = trash ? 'Lixeira' : 'Notas';
+  $('#btNew').hidden = trash; $('#chips').hidden = trash;
+  if(!trash) renderChips();
+  const cs = cats(), cname = {}; cs.forEach(c => cname[c.category_id] = c.category_name);
+  const known = cs.map(c => c.category_id);
+  const lockedCats = cs.filter(catLocked).map(c => c.category_id);
+  const semCat = cs.find(c => /^sem categoria$/i.test(c.category_name.trim()));
+  let w = [trash ? "is_deleted='true'" : "is_deleted<>'true'"], p = [];
+  if(!trash){
+    if(cat === 'fav') w.push("favorites='true'");
+    else if(cat !== 'all'){
+      if(cat === 0 || (semCat && cat === semCat.category_id))
+        w.push(`(category=? or category not in (${known.join(',') || 0}))`), p.push(cat);
+      else w.push('category=?'), p.push(cat);
+    }
+    if(lockedCats.length) w.push(`category not in (${lockedCats.join(',')})`);
+  }
+  const q = $('#q').value.trim();
+  if(q){ w.push("(title like ? escape '\\' or content like ? escape '\\' or note_id in (select note from checklist where content like ? escape '\\'))");
+    const l = '%' + q.replace(/[\\%_]/g, '\\$&') + '%'; p.push(l, l, l); }
+  const ord = {mod:'modifiedTime desc', cri:'createdTime desc', tit:'trim(title) collate nocase', bn:'rank desc, note_id desc'}[cfg.sort] || 'modifiedTime desc';
+  const rows = all(`select note_id,title,no_title,substr(content,1,160) content,category,favorites,password,modifiedTime from note where ${w.join(' and ')} order by ${ord}`, p);
+  const el = $('#list');
+  if(!rows.length){
+    const semNada = !one('select count(*) n from note').n;
+    el.innerHTML = `<div class="empty">${trash ? 'A lixeira está vazia.' : q ? 'Nada encontrado.' : semNada
+      ? 'Nenhuma nota ainda.<br>Toque em + para criar, ou traga suas notas do BasicNote.<br><button class="big" id="btImp0">Abrir backup do BasicNote</button>'
+      : 'Nenhuma nota aqui.'}</div>`;
+    const b = $('#btImp0'); if(b) b.onclick = pickFile;
+    return;
+  }
+  el.innerHTML = rows.map(n => {
+    const lock = n.password && !unlocked.has('n' + n.note_id);
+    const prev = lock ? 'Nota com senha' : (n.content || '').replace(/\s+/g, ' ').trim();
+    return `<button class="note" data-id="${n.note_id}"><div class="t">${isT(n.favorites)?'★ ':''}${lock?'🔒 ':''}${esc(noteTitle(n))}</div>
+      <div class="p">${esc(prev)}</div><div class="m"><span>${esc(cname[n.category] || '')}</span><span>${fmt(n.modifiedTime)}</span></div></button>`;
+  }).join('');
+}
+
+$('#chips').onclick = e => { const b = e.target.closest('.chip'); if(!b) return;
+  const v = b.dataset.c; const id = (v === 'all' || v === 'fav') ? v : +v;
+  if(typeof id === 'number'){ const c = one('select * from category where category_id=?', [id]);
+    if(c && catLocked(c)){ const s = prompt('Senha da categoria "' + c.category_name + '":'); if(s === null) return;
+      if(s !== c.password){ toast('Senha incorreta'); return; } unlocked.add('c' + id); } }
+  cat = id; renderList(); $('#list').scrollTop = 0; };
+$('#list').onclick = e => { const b = e.target.closest('.note'); if(b) openNote(+b.dataset.id); };
+let qT; $('#q').oninput = () => { clearTimeout(qT); qT = setTimeout(renderList, 150); };
+
+/* ---------- Editor ---------- */
+function fillCatSelect(sel){
+  const cs = cats(); let h = cs.some(c => /^sem categoria$/i.test(c.category_name.trim())) ? '' : '<option value="0">Sem categoria</option>';
+  h += cs.map(c => `<option value="${c.category_id}">${esc(c.category_name)}</option>`).join('');
+  $('#edCat').innerHTML = h;
+  if(![...$('#edCat').options].some(o => +o.value === +sel)){
+    const semCat = cs.find(c => /^sem categoria$/i.test(c.category_name.trim()));
+    if(!semCat || +sel !== 0) $('#edCat').insertAdjacentHTML('afterbegin', `<option value="${+sel}">Sem categoria</option>`);
+    else { $('#edCat').insertAdjacentHTML('afterbegin', `<option value="0">(nenhuma)</option>`); }
+  }
+  $('#edCat').value = String(sel);
+}
+function openNote(id){
+  let n;
+  if(id){
+    n = one('select * from note where note_id=?', [id]); if(!n) return;
+    if(n.password && !unlocked.has('n' + id)){ const s = prompt('Senha da nota:'); if(s === null) return;
+      if(s !== n.password){ toast('Senha incorreta'); return; } unlocked.add('n' + id); }
+    cur = {id, title:n.title || '', content:n.content || '', category:n.category, fav:isT(n.favorites), deleted:isT(n.is_deleted)};
+  } else {
+    cur = {id:null, title:'', content:'', category: typeof cat === 'number' ? cat : 0, fav:false, deleted:false};
+    n = {};
+  }
+  $('#edTitle').value = cur.title; $('#edContent').value = cur.content;
+  fillCatSelect(cur.category);
+  $('#edWhen').textContent = id ? 'Editada em ' + fmt(n.modifiedTime) : 'Nova nota';
+  $('#btFav').textContent = cur.fav ? '★' : '☆';
+  $('#btDel').textContent = cur.deleted ? '⋯' : '🗑';
+  renderChecklist(); renderImgs();
+  $('#scEdit').hidden = false; $('#scList').hidden = true;
+  $('.edbody').scrollTop = 0; trReset(); grow();
+  if(!id) setTimeout(() => $('#edContent').focus(), 50);
+  history.pushState({ed:1}, '');
+}
+function ensureNote(){           // cria a linha no banco na primeira vez que há algo para guardar
+  if(cur.id) return;
+  const t = now(), r = (one('select max(rank) m from note').m || 0) + 1;
+  db.run("insert into note(title,no_title,content,category,rank,favorites,is_selected,is_deleted,password,createdTime,modifiedTime,theme) values(?,?,?,?,?,?,'false','false','',?,?,0)",
+    [cur.title, '', cur.content, cur.category, r, cur.fav ? 'true' : 'false', t, t]);
+  cur.id = lastId(); persist();
+}
+let sT;
+function edChanged(){ grow(); ckBadge(); clearTimeout(sT); sT = setTimeout(saveNote, 400); }
+function grow(){ const t = $('#edContent'), b = $('.edbody'), y = b.scrollTop; t.style.height = 'auto'; t.style.height = (t.scrollHeight + 4) + 'px'; b.scrollTop = y; }
+function saveNote(){
+  clearTimeout(sT); if(!cur) return;
+  if(trPending()) return;         // transposição pendente: não grava por cima da original
+  const title = $('#edTitle').value, content = $('#edContent').value;
+  if(!cur.id){ if(!title.trim() && !content.trim()) return; cur.title = title; cur.content = content; ensureNote(); $('#edWhen').textContent = 'Salva agora'; return; }
+  if(title === cur.title && content === cur.content) return;
+  cur.title = title; cur.content = content;
+  run('update note set title=?, content=?, modifiedTime=? where note_id=?', [title, content, now(), cur.id]);
+  $('#edWhen').textContent = 'Salva agora';
+}
+function touch(){ if(cur?.id) run('update note set modifiedTime=? where note_id=?', [now(), cur.id]); }
+$('#edTitle').oninput = edChanged; $('#edContent').oninput = edChanged;
+$('#edCat').onchange = () => { cur.category = +$('#edCat').value; if(cur.id) run('update note set category=?, modifiedTime=? where note_id=?', [cur.category, now(), cur.id]); };
+$('#btFav').onclick = () => { cur.fav = !cur.fav; $('#btFav').textContent = cur.fav ? '★' : '☆';
+  if(cur.id) run('update note set favorites=? where note_id=?', [cur.fav ? 'true' : 'false', cur.id]); };
+function closeEditor(){ saveNote(); cur = null; $('#scEdit').hidden = true; $('#scList').hidden = false; renderList(); persistNow(); }
+$('#btBack').onclick = () => history.back();
+window.onpopstate = () => { if(!$('#sheet').hidden){ $('#sheet').hidden = true; return; }
+  if(cur && trPending()){ history.pushState({ed:1}, ''); askPending(); return; }
+  if(cur) closeEditor(); };
+function leave(){ trOrig = null; history.back(); }
+$('#btDel').onclick = () => {
+  saveNote();
+  if(!cur.id){ leave(); return; }
+  if(cur.deleted){
+    sheet('Nota na lixeira', [
+      {t:'Restaurar nota', f:() => { run("update note set is_deleted='false' where note_id=?", [cur.id]); leave(); toast('Nota restaurada'); }},
+      {t:'Excluir para sempre', danger:1, f:() => { if(!confirm('Excluir esta nota para sempre? Não dá para desfazer.')) return;
+        db.run('delete from checklist where note=?', [cur.id]); db.run('delete from images where note=?', [cur.id]); run('delete from note where note_id=?', [cur.id]); leave(); }}
+    ]);
+  } else if(confirm('Mover esta nota para a lixeira?')){ run("update note set is_deleted='true' where note_id=?", [cur.id]); leave(); toast('Nota movida para a lixeira'); }
+};
+
+/* ---------- Acordes: leitura, transposição e conferência ---------- */
+const NAMES = {mix:['C','C#','D','Eb','E','F','F#','G','G#','A','Bb','B'],
+               sus:['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],
+               bem:['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B']};
+const NAMES_LBL = {mix:'C# Eb', sus:'C# D#', bem:'Db Eb'};
+const SEMI = {C:0, D:2, E:4, F:5, G:7, A:9, B:11};
+const CH_SRC = "([A-Ga-g])([#b]?)((?:maj|min|dim|aug|sus|add|m|M|°|º)?\\d{0,2}(?:(?:sus|add|maj|M|[b#+])\\d{1,2})*)(?:\\/([A-Ga-g])([#b]?))?(?![A-Za-zÀ-ÿ0-9#_])";
+const CH_ONE = new RegExp('^' + CH_SRC + '$');
+const AMBIG = new Set(['A', 'E', 'Em']);      // também são palavras: "A alegria", "E agora", "Em meio"
+const LETTER = /[A-Za-zÀ-ÿ0-9#_]/;
+const pcOf = (letter, acc) => (SEMI[letter.toUpperCase()] + (acc === '#' ? 1 : acc === 'b' ? -1 : 0) + 12) % 12;
+function shiftNote(letter, acc, n){
+  const low = letter !== letter.toUpperCase();
+  const s = NAMES[cfg.names][(((pcOf(letter, acc) + n) % 12) + 12) % 12]; return low ? s.toLowerCase() : s;
+}
+/* Acha os acordes de uma linha, separando-os das palavras da letra. */
+function scanLine(line){
+  const r = {ms:[], hasUnamb:false, allChord:false};
+  if(!/[A-Ga-g]/.test(line)) return r;
+  const re = new RegExp(CH_SRC, 'g'), ms = []; let m;
+  while((m = re.exec(line))){
+    if(m.index > 0 && LETTER.test(line[m.index - 1])){ re.lastIndex = m.index + 1; continue; }
+    ms.push(m);
+  }
+  if(!ms.length) return r;
+  const isUp = x => x[1] === x[1].toUpperCase();
+  const toks = line.trim().split(/\s+/).map(t => t.replace(/[\^'".,()|:;\-_*=]/g, ''));
+  const DBL = /^([A-G][#b]?)\1{1,2}$/;                              // "DD", "AA": acorde repetido
+  const allChord = toks.every(t => t === '' || /^\d+x$/i.test(t) || CH_ONE.test(t) || DBL.test(t))
+                   && (toks.filter(Boolean).length >= 2 || ms.some(isUp));
+  const hasUnamb = ms.some(x => (isUp(x) && !AMBIG.has(x[0])) || (!isUp(x) && x[0].includes('#'))) || toks.some(t => DBL.test(t));
+  const ok = x => {
+    if(!isUp(x)) return allChord || x[0].includes('#');
+    if(!AMBIG.has(x[0]) || allChord) return true;
+    const w = /^ ([A-Za-zÀ-ÿ]{2,})/.exec(line.slice(x.index + x[0].length));
+    if(!w || CH_ONE.test(w[1])) return true;                       // sozinho, antes de pontuação, de vários espaços ou de outro acorde
+    return hasUnamb && w[1][0] !== w[1][0].toLowerCase();           // "E Todo o meu ser F#m": acorde no meio da letra
+  };
+  let pos = 0;
+  for(const x of ms){ if(x.index < pos || !ok(x)) continue; r.ms.push(x); pos = x.index + x[0].length; }
+  r.hasUnamb = hasUnamb; r.allChord = allChord; return r;
+}
+function trLine(line, n){
+  const sc = scanLine(line); if(!sc.ms.length) return line;
+  let out = '', pos = 0;
+  for(const x of sc.ms){
+    // acorde em minúscula no meio da letra sai em maiúscula (senão "f#" viraria "b" e se perderia)
+    let novo = shiftNote(sc.allChord ? x[1] : x[1].toUpperCase(), x[2], n) + x[3] + (x[4] ? '/' + shiftNote(x[4], x[5], n) : '');
+    let end = x.index + x[0].length;
+    const d = novo.length - x[0].length, sp = /^ */.exec(line.slice(end))[0].length;
+    if(sp >= 2){ if(d > 0) end += Math.min(d, sp - 1); else if(d < 0) novo += ' '.repeat(-d); }   // mantém o alinhamento
+    out += line.slice(pos, x.index) + novo; pos = end;
+  }
+  out += line.slice(pos);
+  // acordes escritos dobrados: "DD", "EEE"
+  if(sc.hasUnamb || sc.allChord) out = out.replace(/(^|[^A-Za-zÀ-ÿ0-9#_])([A-G][#b]?)\2{1,2}(?![A-Za-zÀ-ÿ0-9#_])/g, (all, pre, c) => {
+    const k = (all.length - pre.length) / c.length; return pre + shiftNote(c[0], c[1] || '', n).repeat(k); });
+  return out;
+}
+const trText = (t, n) => t.split('\n').map(l => trLine(l, n)).join('\n');
+
+/* ----- transposição: muda só na tela; a nota original fica intacta até você escolher ----- */
+let trOrig = null, trN = 0;       // texto de antes da transposição e quantos semitons já foram
+const trPending = () => !!(trOrig && cur && cur.id);
+function trLabel(){
+  if(!cur) return;
+  const a = analyze($('#edContent').value), k = a.secs.find(s => s.key != null), n = a.secs.reduce((t, s) => t + s.chs.length, 0);
+  let antes = '';
+  if(trOrig){ const k0 = analyze(trOrig.content).secs.find(s => s.key != null); if(k0 && k && keyLabel(k0) !== keyLabel(k)) antes = ' (era ' + keyLabel(k0) + ')'; }
+  $('#trLbl').innerHTML = k ? 'Tom <b>' + keyLabel(k) + '</b>' + antes : 'Tom';
+  $('#trBar').hidden = n < 2 && !trOrig;
+  $('#trPend').hidden = !trOrig; $('#trSaveNew').hidden = !cur.id; $('#trRepl').hidden = !cur.id;
+  const q = a.issues.filter(g => !g.mild).length; $('#btCk').dataset.n = q || '';
+}
+function trReset(){ trOrig = null; trN = 0; ckKey = null; trLabel(); }
+function transpose(n){
+  if(!cur) return;
+  const ta = $('#edContent'), ti = $('#edTitle'), v = ta.value;
+  let a = ta.selectionStart, b = ta.selectionEnd;
+  if(!trOrig){ saveNote(); trOrig = {title:ti.value, content:v}; }
+  if(a !== b){                                   // só o trecho selecionado (linhas inteiras)
+    a = v.lastIndexOf('\n', a - 1) + 1; const e = v.indexOf('\n', b > a && v[b - 1] === '\n' ? b - 1 : b); b = e < 0 ? v.length : e;
+    const mid = trText(v.slice(a, b), n);
+    ta.value = v.slice(0, a) + mid + v.slice(b); ta.setSelectionRange(a, a + mid.length);
+  } else {
+    ta.value = trText(v, n); ti.value = trLine(ti.value, n).slice(0, 50); trN += n;
+    ta.setSelectionRange(a, a);
+  }
+  grow(); if(!cur.id) saveNote(); trLabel();
+}
+function trUndo(){ if(!trOrig) return; $('#edTitle').value = trOrig.title; $('#edContent').value = trOrig.content; trOrig = null; trN = 0; grow(); saveNote(); trLabel(); }
+function trReplace(){ trOrig = null; trN = 0; saveNote(); trLabel(); toast('Nota original substituída'); }
+function trSaveNew(){
+  if(!trPending()){ trReplace(); return; }
+  const content = $('#edContent').value; let title = $('#edTitle').value;
+  if(title === trOrig.title){                    // título sem o tom: acrescenta o tom novo para diferenciar
+    const k = analyze(content).secs.find(s => s.key != null), suf = ' (' + (k ? keyLabel(k) : 'transp.') + ')';
+    title = title.trim().slice(0, 50 - suf.length) + suf;
+  }
+  const t = now(), r = (one('select max(rank) m from note').m || 0) + 1;
+  db.run("insert into note(title,no_title,content,category,rank,favorites,is_selected,is_deleted,password,createdTime,modifiedTime,theme) values(?,?,?,?,?,'false','false','false','',?,?,0)",
+    [title, '', content, cur.category, r, t, t]);
+  const id = lastId(); persist();
+  cur = {id, title, content, category:cur.category, fav:false, deleted:false};
+  $('#edTitle').value = title; $('#btFav').textContent = '☆'; $('#btDel').textContent = '🗑'; $('#edWhen').textContent = 'Nova versão salva';
+  trOrig = null; trN = 0; renderChecklist(); renderImgs(); trLabel(); toast('Nova versão salva. A original continua como estava.');
+}
+function askPending(){
+  sheet('Transposição ainda não salva', [
+    {t:'Salvar como nova versão', s:'mantém a original', f:() => { trSaveNew(); history.back(); }},
+    {t:'Substituir a original', f:() => { trReplace(); history.back(); }},
+    {t:'Descartar a transposição', danger:1, f:() => { trUndo(); history.back(); }},
+  ], 'A nota original não foi alterada. O que fazer com a versão transposta?');
+}
+// pointerdown com preventDefault: o toque no botão não tira a seleção do texto
+for(const id of ['trDown', 'trUp']) $('#' + id).addEventListener('pointerdown', e => e.preventDefault());
+$('#trDown').onclick = () => transpose(-1);
+$('#trUp').onclick = () => transpose(1);
+$('#trUndo').onclick = trUndo;
+$('#trSaveNew').onclick = trSaveNew;
+$('#trRepl').onclick = () => { if(confirm('Substituir a nota original pela versão transposta?')) trReplace(); };
+
+/* ----- conferência da cifra pela escala (campo harmônico) ----- */
+const KEYNAME = ['C','Db','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+const MAJ = [0, 2, 4, 5, 7, 9, 11], DIAT = {0:'M', 2:'m', 4:'m', 5:'M', 7:'M', 9:'m', 11:'d'};
+function keySpell(K){               // nome certo de cada uma das 12 notas no tom K (maior)
+  const L = 'CDEFGAB', name = KEYNAME[K], out = new Array(12).fill(null), ti = L.indexOf(name[0]);
+  MAJ.forEach((st, i) => { const l = L[(ti + i) % 7], pc = (K + st) % 12, d = ((pc - SEMI[l] + 18) % 12) - 6; out[pc] = l + (d === 1 ? '#' : d === -1 ? 'b' : ''); });
+  const rest = 'F Bb Eb Ab Db'.split(' ').includes(name) ? NAMES.bem : name === 'C' ? NAMES.mix : NAMES.sus;
+  return out.map((v, i) => v || rest[i]);
+}
+const qualOf = q => /^(dim|°|º)/.test(q) ? 'd' : /^m(?!aj)/.test(q) ? 'm' : 'M';
+const spell = K => cfg.ckSpell ? keySpell(K) : NAMES[cfg.names];
+const keyLabel = s => { const sp = spell(s.key); return s.minor ? sp[(s.key + 9) % 12] + 'm' : sp[s.key]; };
+function field(K){ const sp = spell(K); return MAJ.map(st => sp[(K + st) % 12] + {M:'', m:'m', d:'°'}[DIAT[st]]); }
+function guessKey(chs){
+  let best = null, bs = -1e9;
+  for(let K = 0; K < 12; K++){
+    let s = 0;
+    chs.forEach((c, i) => { const d = (c.pc - K + 12) % 12, w = DIAT[d];
+      s += w ? (w === c.q || (d === 11 && c.q === 'm') ? 1 : 0.3) : -0.6;
+      if(d === 0 && c.q === 'M') s += 0.15;
+      if((d === 0 && c.q === 'M') || (d === 9 && c.q === 'm')){ if(i === 0) s += 1.5; if(i === chs.length - 1) s += 1; } });
+    if(s > bs){ bs = s; best = K; }
+  }
+  return best;
+}
+let ckMild = false;                // mostrar também os acordes que podem ser de propósito
+let ckKey = null;                   // tom escolhido à mão no painel (null = automático)
+function analyze(text){
+  const lines = text.split('\n'), secs = []; let sec = null;
+  const open = li => { sec = {from:li, to:li, chs:[], key:null, minor:false, how:''}; secs.push(sec); };
+  open(0);
+  lines.forEach((line, li) => {
+    const sc = scanLine(line), sep = /([.\-_=*~])\1{5,}/.test(line);
+    if(sep && sec.chs.length) open(li);
+    sec.to = li;
+    for(const x of sc.ms) sec.chs.push({li, idx:x.index, text:x[0], x, pc:pcOf(x[1], x[2]), q:qualOf(x[3])});
+    const t = /\btom\b\s*[:=\-]?\s*([A-G])([#b]?)(m(?![a-z]))?(?![A-Za-z#])/i.exec(line);
+    if(t && sec.key == null){ const pc = pcOf(t[1], t[2]); sec.minor = !!t[3]; sec.key = sec.minor ? (pc + 3) % 12 : pc; sec.how = 'escrito na cifra'; }
+    else if(sep && sc.ms.length === 1 && sec.key == null){ const c = sec.chs[sec.chs.length - 1]; if(c.q !== 'd'){ sec.minor = c.q === 'm'; sec.key = sec.minor ? (c.pc + 3) % 12 : c.pc; sec.how = 'indicado no separador'; } }
+  });
+  let prev = null;
+  for(const s of secs){
+    if(ckKey != null){ s.key = ckKey; s.how = 'escolhido por você'; s.minor = false; }
+    else if(s.key == null){
+      if(s.chs.length >= 3){ s.key = guessKey(s.chs); s.how = 'deduzido dos acordes';
+        const I = s.chs.filter(c => c.pc === s.key && c.q === 'M').length, vi = s.chs.filter(c => c.pc === (s.key + 9) % 12 && c.q === 'm').length;
+        s.minor = vi > I || (vi > 0 && s.chs[0].pc === (s.key + 9) % 12 && s.chs[0].q === 'm' && vi >= I); }
+      else if(prev){ s.key = prev.key; s.minor = prev.minor; s.how = 'igual ao trecho anterior'; }
+    }
+    if(s.key != null) prev = s;
+  }
+  // problemas, agrupados por acorde dentro de cada trecho
+  const groups = new Map();
+  const add = (si, c, type, msg, sugg, mild) => { const k = si + '|' + type + '|' + c.text;
+    let g = groups.get(k); if(!g){ g = {si, type, text:c.text, msg, sugg, mild:!!mild, at:[]}; groups.set(k, g); } g.at.push(c); };
+  secs.forEach((s, si) => {
+    const sp = s.key != null ? spell(s.key) : null;
+    for(const c of s.chs){
+      const x = c.x, root = x[1].toUpperCase() + x[2], bass = x[4] ? '/' + x[4].toUpperCase() + x[5] : '';
+      if(x[1] !== x[1].toUpperCase())
+        add(si, c, 'escrita', 'Acorde escrito com letra minúscula.', [root + x[3] + (x[4] ? '/' + x[4] + x[5] : '')]);
+      else if(x[3] === 'M')
+        add(si, c, 'escrita', '"M" maiúsculo sozinho: se for menor, o certo é "m".', [root + 'm' + bass, root + bass]);
+      if(!sp) continue;
+      const d = (c.pc - s.key + 12) % 12, want = DIAT[d], tom = keyLabel(s);
+      if(want){
+        if(!(want === c.q || (d === 11 && c.q === 'm'))){
+          const ext = x[3].replace(/^(dim|°|º)/, ''), fix = want === 'm' ? root + 'm' + ext.replace(/^(maj|M)(?!\d)/, '') : want === 'M' ? root + ext.replace(/^m(?!aj)(in)?/, '') : root + '°';
+          const comum = c.q === 'M' && [2, 4, 9].includes(d) ? ' Pode ser de propósito (acorde de passagem).' : c.q === 'm' && [0, 5, 7].includes(d) ? ' Pode ser de propósito.' : '';
+          add(si, c, 'campo', `No tom de ${tom}, o normal aqui é ${field(s.key)[MAJ.indexOf(d)]}.${comum}`, [fix + bass], !!comum);
+        } else if(cfg.ckSpell){
+          const okRoot = sp[c.pc], bpc = x[4] ? pcOf(x[4], x[5]) : null, okBass = x[4] ? (MAJ.includes((bpc - s.key + 12) % 12) ? sp[bpc] : x[4].toUpperCase() + x[5]) : '';
+          if(x[1] === x[1].toUpperCase() && (root !== okRoot || (x[4] && x[4] === x[4].toUpperCase() && x[4] + x[5] !== okBass)))
+            add(si, c, 'grafia', `No tom de ${tom}, escreve-se ${okRoot + x[3] + (x[4] ? '/' + okBass : '')}.`, [okRoot + x[3] + (x[4] ? '/' + okBass : '')], true);
+        }
+      } else {
+        const viz = [(d + 11) % 12, (d + 1) % 12].filter(v => DIAT[v]).map(v => sp[(s.key + v) % 12] + {M:'', m:'m', d:'°'}[DIAT[v]]);
+        const comum = c.q === 'M' && [3, 8, 10].includes(d);
+        add(si, c, 'fora', `${root} não faz parte do tom de ${tom}.` + (comum ? ' Pode ser de propósito.' : ''), viz, comum);
+      }
+    }
+  });
+  const ord = {escrita:0, fora:1, campo:2, grafia:3};
+  const issues = [...groups.values()].sort((a, b) => a.si - b.si || a.mild - b.mild || ord[a.type] - ord[b.type]);
+  return {secs, issues, lines};
+}
+let ckT;
+function ckBadge(){ clearTimeout(ckT); ckT = setTimeout(trLabel, 500); }
+function ckFix(g, novo){
+  const lines = $('#edContent').value.split('\n');
+  [...g.at].sort((a, b) => b.li - a.li || b.idx - a.idx).forEach(c => { const l = lines[c.li];
+    if(l.slice(c.idx, c.idx + c.text.length) === c.text) lines[c.li] = l.slice(0, c.idx) + novo + l.slice(c.idx + c.text.length); });
+  $('#edContent').value = lines.join('\n'); grow(); edChanged();
+}
+function ckPanel(){
+  const a = analyze($('#edContent').value), multi = a.secs.filter(s => s.chs.length).length > 1;
+  let h = '<h2>Conferir cifra</h2>';
+  h += `<div class="it"><b>Tom</b><select id="ckSel"><option value="">Descobrir sozinho</option>${KEYNAME.map((k, i) => `<option value="${i}" ${ckKey === i ? 'selected' : ''}>${spell(i)[i]} / ${spell(i)[(i + 9) % 12]}m</option>`).join('')}</select></div>`;
+  if(!a.secs.some(s => s.chs.length)) h += '<div class="hint">Não encontrei acordes nesta nota.</div>';
+  a.secs.forEach((s, si) => { if(!s.chs.length) return;
+    h += `<div class="cksec">${multi ? `<b>Linhas ${s.from + 1} a ${s.to + 1}</b> · ` : ''}` + (s.key == null ? 'Poucos acordes para descobrir o tom. Escolha o tom acima.'
+      : `Tom <b>${keyLabel(s)}</b> <small>(${s.how})</small><br>Acordes do tom: ${field(s.key).join('  ')}`) + '</div>';
+    const todos = a.issues.filter(g => g.si === si), leves = todos.filter(g => g.mild).length, gs = ckMild ? todos : todos.filter(g => !g.mild);
+    if(!gs.length && s.key != null) h += '<div class="hint">Tudo certo: nenhum acorde fora do tom ✔</div>';
+    for(const g of gs){ const i = a.issues.indexOf(g), ls = [...new Set(g.at.map(c => c.li + 1))];
+      h += `<div class="ckit ${g.mild ? 'mild' : ''}"><div><b>${esc(g.text)}</b>${g.at.length > 1 ? ' ×' + g.at.length : ''} <small>linha${ls.length > 1 ? 's' : ''} ${ls.slice(0, 8).join(', ')}${ls.length > 8 ? '…' : ''}</small></div>
+        <div class="msg">${esc(g.msg)}</div><div class="bts">${g.sugg.map((sg, j) => `<button data-g="${i}" data-s="${j}">Trocar por ${esc(sg)}</button>`).join('')}</div></div>`; }
+    if(leves && !ckMild) h += `<button class="it" data-mild="1"><b>Mais ${leves} acorde${leves > 1 ? 's' : ''} diferente${leves > 1 ? 's' : ''} do tom</b><small>podem ser de propósito · ver</small></button>`;
+  });
+  h += `<button class="it" id="ckSp"><b>${cfg.ckSpell ? '✓ ' : ''}Conferir também sustenido e bemol</b><small>ex.: D#m ou Ebm</small></button>`;
+  h += '<div class="hint">O app só avisa: acorde fora do tom nem sempre é erro. Nada muda sem você tocar em "Trocar".</div>';
+  h += '<button class="it" id="ckClose"><b style="text-align:center">Fechar</b></button>';
+  const p = $('#panel'), y = p.scrollTop; p.innerHTML = h; p.scrollTop = y;
+  p.onclick = e => { const b = e.target.closest('button'); if(!b) return;
+    if(b.id === 'ckClose'){ $('#sheet').hidden = true; return; }
+    if(b.dataset.mild){ ckMild = true; ckPanel(); return; }
+    if(b.id === 'ckSp'){ cfg.ckSpell = !cfg.ckSpell; saveCfg(); ckPanel(); ckBadge(); return; }
+    if(b.dataset.g){ const g = a.issues[+b.dataset.g]; ckFix(g, g.sugg[+b.dataset.s]); ckPanel(); ckBadge(); } };
+  $('#ckSel').onchange = e => { ckKey = e.target.value === '' ? null : +e.target.value; ckPanel(); ckBadge(); };
+  $('#sheet').hidden = false;
+}
+$('#btCk').onclick = () => { ckMild = false; ckPanel(); };
+
+/* checklist */
+function renderChecklist(){
+  const rows = cur.id ? all('select * from checklist where note=? order by rank, checklist_id', [cur.id]) : [];
+  $('#edCl').innerHTML = rows.map(r => `<div class="row ${isT(r.is_checked)?'done':''}" data-id="${r.checklist_id}">
+    <input type="checkbox" ${isT(r.is_checked)?'checked':''}><input type="text" value="${esc(r.content)}" maxlength="300" placeholder="Item">
+    <button class="x" aria-label="Remover item">✕</button></div>`).join('') + (rows.length ? '<button class="addcl" id="addCl">+ Adicionar item</button>' : '');
+  const a = $('#addCl'); if(a) a.onclick = addItem;
+}
+function addItem(){
+  saveNote(); ensureNote();
+  const r = (one('select max(rank) m from checklist where note=?', [cur.id]).m ?? -1) + 1;
+  run("insert into checklist(note,content,is_checked,rank) values(?,?,'false',?)", [cur.id, '', r]); touch();
+  renderChecklist(); const ins = document.querySelectorAll('#edCl input[type=text]'); ins[ins.length - 1]?.focus();
+}
+$('#btCheck').onclick = addItem;
+$('#edCl').addEventListener('change', e => { const row = e.target.closest('.row'); if(!row) return; const id = +row.dataset.id;
+  if(e.target.type === 'checkbox'){ run('update checklist set is_checked=? where checklist_id=?', [e.target.checked ? 'true' : 'false', id]); row.classList.toggle('done', e.target.checked); }
+  else run('update checklist set content=? where checklist_id=?', [e.target.value, id]);
+  touch(); });
+$('#edCl').addEventListener('input', e => { if(e.target.type !== 'text') return; const id = +e.target.closest('.row').dataset.id;
+  db.run('update checklist set content=? where checklist_id=?', [e.target.value, id]); persist(); });
+$('#edCl').addEventListener('keydown', e => { if(e.key === 'Enter' && e.target.type === 'text'){ e.preventDefault(); addItem(); } });
+$('#edCl').addEventListener('click', e => { const x = e.target.closest('.x'); if(!x) return;
+  run('delete from checklist where checklist_id=?', [+x.closest('.row').dataset.id]); touch(); renderChecklist(); });
+
+/* imagens (somente leitura; ficam preservadas no arquivo) */
+let imgUrls = [];
+function renderImgs(){
+  imgUrls.forEach(URL.revokeObjectURL); imgUrls = [];
+  const rows = cur.id ? all('select img from images where note=? order by rank, images_id', [cur.id]) : [];
+  $('#edImgs').innerHTML = rows.filter(r => r.img).map(r => { const u = URL.createObjectURL(new Blob([r.img])); imgUrls.push(u); return `<img src="${u}" alt="">`; }).join('');
+}
+
+/* ---------- Folhas (menus) ---------- */
+function sheet(title, items, hint){
+  $('#panel').innerHTML = `<h2>${esc(title)}</h2>` + (hint ? `<div class="hint">${hint}</div>` : '') +
+    items.map((it, i) => `<button class="it ${it.danger?'danger':''}" data-i="${i}"><b>${esc(it.t)}</b>${it.s ? `<small>${esc(it.s)}</small>` : ''}</button>`).join('') +
+    `<button class="it" data-i="-1"><b style="text-align:center">Fechar</b></button>`;
+  $('#panel').onclick = e => { const b = e.target.closest('.it'); if(!b) return; $('#sheet').hidden = true; const it = items[+b.dataset.i]; if(it) it.f(); };
+  $('#sheet').hidden = false;
+}
+$('#sheet').onclick = e => { if(e.target.id === 'sheet') $('#sheet').hidden = true; };
+function toast(m){ const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 2600); }
+
+$('#btSort').onclick = () => { const o = {mod:'Última alteração', cri:'Data de criação', tit:'Título (A–Z)', bn:'Ordem do BasicNote'};
+  sheet('Ordenar por', Object.keys(o).map(k => ({t:(cfg.sort === k ? '✓ ' : '') + o[k], f:() => { cfg.sort = k; saveCfg(); renderList(); }}))); };
+
+$('#btMenu').onclick = () => {
+  const nTrash = one("select count(*) n from note where is_deleted='true'").n;
+  sheet('Menu', [
+    trash ? {t:'Voltar para as notas', f:() => { trash = false; renderList(); }} : {t:'Lixeira', s:String(nTrash), f:() => { trash = true; renderList(); }},
+    {t:'Categorias', f:catSheet},
+    {t:'Exportar backup (BasicNoteDB.db)', s:cfg.lastExport ? 'último: ' + fmt(cfg.lastExport) : 'nunca', f:exportDb},
+    {t:'Abrir backup do BasicNote', f:pickFile},
+    {t:'Aparência do texto', f:lookSheet},
+  ], 'As notas ficam guardadas só neste aparelho. Exporte um backup de vez em quando.');
+};
+
+function catSheet(){
+  const cs = cats();
+  sheet('Categorias', [{t:'+ Nova categoria', f:() => { const n = (prompt('Nome da nova categoria:') || '').trim().slice(0, 50); if(!n) return;
+      db.run("insert into category(category_name,rank,password,team) values(?,0,'',0)", [n]); const id = lastId(); run('update category set rank=? where category_id=?', [id, id]); renderList(); catSheet(); }},
+    ...cs.map(c => ({t:c.category_name, s:'editar', f:() => sheet(c.category_name, [
+      {t:'Renomear', f:() => { const n = (prompt('Novo nome:', c.category_name) || '').trim().slice(0, 50); if(!n) return; run('update category set category_name=? where category_id=?', [n, c.category_id]); renderList(); catSheet(); }},
+      {t:'Excluir categoria', danger:1, f:() => { if(catLocked(c)){ toast('Categoria com senha: abra-a antes de excluir'); return; }
+        if(!confirm(`Excluir a categoria "${c.category_name}"? As notas dela não são apagadas, ficam sem categoria.`)) return;
+        db.run('update note set category=0 where category=?', [c.category_id]); run('delete from category where category_id=?', [c.category_id]); if(cat === c.category_id) cat = 'all'; renderList(); catSheet(); }}
+    ])}))]);
+}
+function applyLook(){ document.body.classList.toggle('mono', cfg.mono); document.body.classList.toggle('nowrap', !cfg.wrap);
+  $('#edContent').style.fontSize = cfg.size + 'px'; $('#edContent').wrap = cfg.wrap ? 'soft' : 'off'; if(cur) grow(); }
+function lookSheet(){
+  sheet('Aparência do texto', [
+    {t:'Tamanho da letra: ' + cfg.size, s:'aumentar', f:() => { cfg.size = Math.min(28, cfg.size + 1); saveCfg(); applyLook(); lookSheet(); }},
+    {t:'Tamanho da letra: ' + cfg.size, s:'diminuir', f:() => { cfg.size = Math.max(16, cfg.size - 1); saveCfg(); applyLook(); lookSheet(); }},
+    {t:(cfg.mono ? '✓ ' : '') + 'Letra de largura fixa', s:'alinha cifras', f:() => { cfg.mono = !cfg.mono; saveCfg(); applyLook(); lookSheet(); }},
+    {t:'Escrever acordes como: ' + NAMES_LBL[cfg.names], s:'trocar', f:() => { const o = ['mix', 'sus', 'bem']; cfg.names = o[(o.indexOf(cfg.names) + 1) % 3]; saveCfg(); lookSheet(); }},
+    {t:(cfg.wrap ? '✓ ' : '') + 'Quebrar linhas longas', f:() => { cfg.wrap = !cfg.wrap; saveCfg(); applyLook(); lookSheet(); }},
+  ]);
+}
+
+/* ---------- Importar / exportar ---------- */
+function pickFile(){ $('#file').value = ''; $('#file').click(); }
+$('#file').onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  try{
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    const novo = validate(bytes);
+    const n = novo.exec('select count(*) from note')[0].values[0][0];
+    const tem = one('select count(*) n from note').n;
+    if(tem && !confirm(`Abrir "${f.name}" com ${n} notas?\n\nIsso SUBSTITUI as ${tem} notas que estão neste aparelho. Se quiser guardá-las, cancele e exporte um backup antes.`)){ novo.close(); return; }
+    db.close(); db = novo; dirty = true; await persistNow();
+    cat = 'all'; trash = false; unlocked.clear(); $('#q').value = ''; renderList(); toast(n + ' notas carregadas');
+  }catch(err){ alert(err.message || String(err)); }
+};
+async function exportDb(){
+  saveNote();
+  const bytes = db.export(); dirty = true; persist();
+  const file = new File([bytes], 'BasicNoteDB.db', {type:'application/octet-stream'});
+  const ok = () => { cfg.lastExport = now(); saveCfg(); };
+  try{
+    if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file]}); ok(); return; }
+  }catch(e){ if(e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = 'BasicNoteDB.db'; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); ok(); toast('Backup exportado');
+}
+
+/* ---------- Início ---------- */
+document.addEventListener('visibilitychange', () => { if(document.hidden){ if(cur) saveNote(); persistNow(); } });
+window.addEventListener('pagehide', () => { if(cur) saveNote(); persistNow(); });
+(async function init(){
+  try{
+    SQL = await initSqlJs({locateFile: f => f});
+    const saved = await idbGet('db');
+    if(saved){ try{ db = validate(new Uint8Array(saved)); }catch(e){ console.error(e); } }
+    if(!db){ db = new SQL.Database(); db.run(SCHEMA); }
+    applyLook(); renderList();
+    if(navigator.storage?.persist) navigator.storage.persist();
+    if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  }catch(e){ $('#list').innerHTML = `<div class="empty">Não consegui iniciar o app.<br>${esc(e.message || e)}</div>`; }
+})();
+</script>
+</body>
+</html>
