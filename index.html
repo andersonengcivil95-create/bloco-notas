@@ -400,7 +400,7 @@ $('#list').addEventListener('pointermove', e => { if(lpXY && Math.hypot(e.client
 for(const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('#list').addEventListener(ev, () => clearTimeout(lpT));
 $('#list').addEventListener('scroll', () => clearTimeout(lpT), {passive:true});
 $('#list').addEventListener('contextmenu', e => { if(e.target.closest('.note')) e.preventDefault(); });
-$('#btNew').onclick = () => openNote(null);     // nota nova, já na categoria que estiver aberta
+$('#btNew').onclick = () => { $('#q').value = ''; openNote(null); };     // nota nova, já na categoria que estiver aberta
 let qT; $('#q').oninput = () => { clearTimeout(qT); qT = setTimeout(renderList, 150); };
 
 /* ---------- Editor ---------- */
@@ -423,7 +423,9 @@ function openNote(id, semHistorico, novo){
       if(s !== n.password){ toast('Senha incorreta'); return; } unlocked.add('n' + id); }
     cur = {id, title:n.title || '', content:n.content || '', category:n.category, fav:isT(n.favorites), deleted:isT(n.is_deleted)};
   } else {
-    cur = Object.assign({id:null, title:'', content:'', category: typeof cat === 'number' ? cat : 0, fav:false, deleted:false}, novo || {});
+    const semCat = cats().find(c => /^sem categoria$/i.test(c.category_name.trim()));
+    cur = Object.assign({id:null, title:'', content:'', category: typeof cat === 'number' && cat ? cat : (semCat ? semCat.category_id : 0),
+                         fav: cat === 'fav', deleted:false}, novo || {});      // criada dentro de Favoritas já nasce favorita
     n = {};
   }
   $('#edTitle').value = cur.title; $('#edContent').value = cur.content;
@@ -434,15 +436,16 @@ function openNote(id, semHistorico, novo){
   renderChecklist(); renderImgs();
   $('#scEdit').hidden = false; $('#scList').hidden = true;
   $('.edbody').scrollTop = 0; trReset(); grow();
-  if(!id) setTimeout(() => $('#edContent').focus(), 50);
+  if(!id) (cur.title ? $('#edContent') : $('#edTitle')).focus();     // direto no toque, para o teclado do celular abrir
   segUpdate();
   if(!semHistorico) history.pushState({ed:1}, '');
 }
+const semTitulo = (title, content) => title.trim() ? '' : content.trim().slice(0, 50);
 function ensureNote(){           // cria a linha no banco na primeira vez que há algo para guardar
   if(cur.id) return;
   const t = now(), r = (one('select max(rank) m from note').m || 0) + 1;
   db.run("insert into note(title,no_title,content,category,rank,favorites,is_selected,is_deleted,password,createdTime,modifiedTime,theme) values(?,?,?,?,?,?,'false','false','',?,?,0)",
-    [cur.title, '', cur.content, cur.category, r, cur.fav ? 'true' : 'false', t, t]);
+    [cur.title, semTitulo(cur.title, cur.content), cur.content, cur.category, r, cur.fav ? 'true' : 'false', t, t]);
   cur.id = lastId(); persist();
 }
 let sT;
@@ -456,11 +459,13 @@ function saveNote(){
     cur.title = title; cur.content = content; ensureNote(); $('#edWhen').textContent = 'Salva agora'; return; }
   if(title === cur.title && content === cur.content) return;
   cur.title = title; cur.content = content;
+  if(!title.trim()) db.run('update note set no_title=? where note_id=?', [semTitulo(title, content), cur.id]);
   run('update note set title=?, content=?, modifiedTime=? where note_id=?', [title, content, now(), cur.id]);
   $('#edWhen').textContent = 'Salva agora';
 }
 function touch(){ if(cur?.id) run('update note set modifiedTime=? where note_id=?', [now(), cur.id]); }
 $('#edTitle').oninput = edChanged; $('#edContent').oninput = edChanged;
+$('#edTitle').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); $('#edContent').focus(); } });
 $('#edCat').onchange = () => { cur.category = +$('#edCat').value; if(cur.id) run('update note set category=?, modifiedTime=? where note_id=?', [cur.category, now(), cur.id]); };
 $('#btFav').onclick = () => { cur.fav = !cur.fav; $('#btFav').textContent = cur.fav ? '★' : '☆';
   if(cur.id) run('update note set favorites=? where note_id=?', [cur.fav ? 'true' : 'false', cur.id]); };
@@ -555,6 +560,7 @@ function trLabel(){
   $('#trBar').hidden = n < 2 && !trOrig;
   $('#trPend').hidden = !trOrig; $('#trSaveNew').hidden = !cur.id; $('#trRepl').hidden = !cur.id;
   const q = a.issues.filter(g => !g.mild).length; $('#btCk').dataset.n = q || '';
+  segUpdate();
 }
 function trReset(){ trOrig = null; trN = 0; ckKey = null; trLabel(); }
 function transpose(n){
@@ -818,7 +824,7 @@ function readFile(f){            // lê o arquivo; tenta de dois jeitos porque a
   const viaReader = () => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error || new Error('falha na leitura')); r.readAsArrayBuffer(f); });
   return (f.arrayBuffer ? f.arrayBuffer().catch(viaReader) : viaReader());
 }
-const VERSAO = 10;
+const VERSAO = 11;
 async function importBytes(bytes, nome){        // troca as notas do aparelho pelas do arquivo
   let passo = 'abrir as notas';
   try{
