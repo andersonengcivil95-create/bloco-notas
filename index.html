@@ -101,6 +101,15 @@ body.nowrap #edContent{white-space:pre;overflow-x:auto}
 .setrow .go{flex:1;min-width:0;text-align:left;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
 .setrow .go b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .setrow .go small{color:var(--mute);font-size:13px}
+.panel textarea{width:100%;min-height:150px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px 12px;margin-bottom:8px;outline:none;resize:vertical}
+.panel input.nm{width:100%;height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 12px;margin-bottom:8px;outline:none}
+.pl{display:flex;gap:8px;align-items:baseline;padding:9px 6px;border-bottom:1px solid var(--line);font-size:15px;width:100%;text-align:left}
+.pl i{font-style:normal;flex:none;width:18px}
+.pl span{flex:1;min-width:0}
+.pl small{color:var(--mute);display:block}
+.pl.no{color:var(--mute)}
+.it.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.it:disabled{opacity:.4}
 .chip.rep{background:none;border:1px solid var(--accent);color:var(--accent);font-weight:600}
 #printArea{display:none}
 @media print{
@@ -731,13 +740,14 @@ function setAdd(sid, ids, semis, capo){
 function setsSheet(){
   const ls = setList();
   let h = '<h2>Repertórios</h2><div class="hint">Monte a lista de músicas do culto, na ordem. Depois é só abrir e passar de uma para a outra.</div>';
-  h += '<button class="it" data-a="novo"><b>+ Novo repertório</b></button>';
+  h += '<button class="it" data-a="novo"><b>+ Novo repertório</b></button><button class="it" data-a="colar"><b>Colar a lista que o líder mandou</b><small>WhatsApp</small></button>';
   for(const s of ls) h += `<button class="it" data-s="${s.id}"><b>${esc(s.nome)}</b><small>${s.n} música${s.n === 1 ? '' : 's'}</small></button>`;
   h += '<button class="it" data-a="fechar"><b style="text-align:center">Fechar</b></button>';
   const p = $('#panel'); p.innerHTML = h; p.scrollTop = 0;
   p.onclick = e => { const b = e.target.closest('.it'); if(!b) return;
     if(b.dataset.a === 'fechar'){ $('#sheet').hidden = true; return; }
     if(b.dataset.a === 'novo'){ const id = setNew(); if(id) setSheet(id); return; }
+    if(b.dataset.a === 'colar'){ pasteSheet(''); return; }
     setSheet(+b.dataset.s); };
   $('#sheet').hidden = false;
 }
@@ -793,6 +803,101 @@ function chooseSet(ids, semis, capo, depois){     // escolhe em qual repertório
   const ls = setList();
   const por = sid => { const n = setAdd(sid, ids, semis, capo); toast(n ? n + (n > 1 ? ' músicas adicionadas' : ' música adicionada') : 'Já estava no repertório'); if(depois) depois(sid); };
   sheet('Colocar em qual repertório?', [{t:'+ Novo repertório', f:() => { const id = setNew(); if(id) por(id); }}, ...ls.map(s => ({t:s.nome, s:s.n + ' música' + (s.n === 1 ? '' : 's'), f:() => por(s.id)}))]);
+}
+
+/* ---------- Colar a lista do líder e montar o(s) repertório(s) ---------- */
+const TITULO_LISTA = /repert[oó]rio|\bculto\b|\bdomingo\b|\bsegunda\b|\bter[cç]a\b|\bquarta\b|\bquinta\b|\bsexta\b|\bs[aá]bado\b|\bvig[ií]lia\b|\bceia\b|\d{1,2}\s*\/\s*\d{1,2}/i;
+function lerLista(txt){            // devolve os repertórios encontrados no texto: [{nome, itens:[{texto, tom, capo, cands, sel, duvida}]}]
+  const notas = all("select note_id,title,no_title,content,category from note where is_deleted<>'true'")
+    .map(n => { const k = chaveTitulo(n.title); return {n, k, tk:k.split(' ').filter(w => w.length > 2), letra:ehLetra(n)}; }).filter(x => x.k.length >= 3);
+  const rank = (cands, inteira) => {
+    const ks = [...new Set(cands.map(chaveTitulo).filter(k => k.length >= 3))], tudo = new Set(chaveTitulo(inteira).split(' ').filter(w => w.length > 2)), out = [];
+    for(const x of notas){ let p = 0;
+      for(const k of ks){ let q = 0;
+        if(x.k === k) q = 100;
+        else if(Math.min(x.k.length, k.length) >= 4 && (x.k.includes(k) || k.includes(x.k))) q = 80 - Math.abs(x.k.length - k.length) / 4;
+        else { const tk = k.split(' ').filter(w => w.length > 2), com = x.tk.filter(w => tk.includes(w)).length, r = com / Math.max(tk.length, x.tk.length, 1); if(com >= 2 && r >= 0.6) q = 60 * r; }
+        if(q > p) p = q; }
+      if(p <= 0) continue;
+      p += Math.min(12, 3 * x.tk.filter(w => tudo.has(w)).length);     // palavras da linha (ex.: nome do cantor) que também estão no título
+      if(x.letra) p -= 15;                                              // prefere a cifra à letra
+      if(p >= 30) out.push({n:x.n, p}); }
+    return out.sort((a, b) => b.p - a.p || a.n.title.length - b.n.title.length).slice(0, 6);
+  };
+  const grupos = []; let g = null, inicioBloco = true;
+  const linhas = txt.split(/\r?\n/);
+  linhas.forEach((orig, idx) => {
+    const bruta = orig.trim();
+    if(!bruta){ inicioBloco = true; return; }
+    if(!/[A-Za-zÀ-ÿ0-9]/.test(bruta)) return;                           // só emoji ou enfeite
+    const numerada = /^\s*(\d+\s*[.)\-:ºª]|[-•*–])\s*/.test(bruta);
+    let l = bruta.replace(/^\s*(\d+\s*[.)\-:ºª]+|[-•*–])\s*/, ''), tom = '', capo = 0;
+    const m = /[(\[]\s*(?:tom\s*:?\s*)?([A-G][#b]?m?)(?:\s*[·,\-]?\s*capo\s*(\d))?\s*[)\]]\s*$/i.exec(l) || /\s[-–]\s*(?:tom\s*:?\s*)?([A-G][#b]?m?)\s*$/.exec(l) || /\s+tom\s*:?\s*([A-G][#b]?m?)\s*$/i.exec(l);
+    if(m){ tom = m[1][0].toUpperCase() + m[1].slice(1); capo = +(m[2] || 0); l = l.slice(0, m.index).trim(); }
+    const par = /\(([^)]{3,})\)/.exec(l), cands = [l, l.split(/\s*[-–—]\s*/)[0], l.split('(')[0]]; if(par) cands.push(par[1]);
+    const r = rank(cands, l);
+    const temMais = linhas.slice(idx + 1).some(x => x.trim());
+    if(!numerada && temMais && ((inicioBloco && !r.length) || (TITULO_LISTA.test(bruta) && (!r.length || r[0].p < 100)))){
+      g = {nome:bruta.replace(/\s+/g, ' ').slice(0, 60), itens:[]}; grupos.push(g); inicioBloco = false; return; }
+    inicioBloco = false;
+    if(!g){ g = {nome:'', itens:[]}; grupos.push(g); }
+    const duvida = !!r.length && r[0].p < 100 && (r[0].p < 55 || (r[1] && r[1].p > r[0].p - 8));
+    g.itens.push({texto:l || bruta, tom, capo, cands:r.map(x => x.n), sel:r.length ? 0 : -1, duvida});
+  });
+  return grupos.filter(x => x.itens.length);
+}
+function semisPara(nota, tom){ if(!tom) return 0; const k = keyOf(nota.content); if(!k) return 0;
+  const de = k.minor ? (k.key + 9) % 12 : k.key, para = pcOf(tom[0], tom[1] === '#' || tom[1] === 'b' ? tom[1] : ''); return ((para - de + 18) % 12) - 6; }
+function pasteSheet(txt){
+  const p = $('#panel');
+  p.innerHTML = `<h2>Colar a lista do líder</h2><div class="hint">Copie no WhatsApp a mensagem com as músicas e cole aqui, do jeito que veio. O app procura cada música pelo nome; se a mensagem tiver dois cultos, ele monta os dois.</div>
+    <textarea id="plTxt" placeholder="DOMINGO 20/12&#10;Toma o teu lugar&#10;Santo pra sempre - Marine Friesen"></textarea>
+    <button class="it" data-a="clip"><b>Colar o que eu copiei</b></button>
+    <button class="it primary" data-a="ler"><b style="text-align:center">Procurar as músicas</b></button>
+    <button class="it" data-a="voltar"><b style="text-align:center">‹ Voltar</b></button>`;
+  $('#plTxt').value = txt || ''; p.scrollTop = 0;
+  p.onclick = async e => { const b = e.target.closest('button'); if(!b) return;
+    if(b.dataset.a === 'clip'){ try{ const t = await navigator.clipboard.readText(); if(t) $('#plTxt').value = t; else toast('Não há texto copiado.'); }catch(_){ toast('Toque na caixa, segure o dedo e escolha Colar.'); $('#plTxt').focus(); } return; }
+    if(b.dataset.a === 'voltar'){ setsSheet(); return; }
+    if(b.dataset.a === 'ler'){ const t = $('#plTxt').value; if(!t.trim()){ toast('Cole a lista primeiro.'); return; }
+      const gs = lerLista(t); if(!gs.length){ toast('Não achei nomes de música nesse texto.'); return; }
+      const d = new Date(), z = n => String(n).padStart(2, '0'); gs.forEach(x => { if(!x.nome) x.nome = 'Culto ' + z(d.getDate()) + '/' + z(d.getMonth() + 1); });
+      pasteResult({txt:t, gs}); } };
+  $('#sheet').hidden = false;
+}
+function pasteResult(st){
+  const p = $('#panel'), todos = st.gs.flatMap(g => g.itens), ok = todos.filter(i => i.sel >= 0).length, duv = todos.filter(i => i.sel >= 0 && i.duvida).length;
+  let h = `<h2>Conferir ${st.gs.length > 1 ? 'os repertórios' : 'o repertório'}</h2><div class="hint">Achei ${ok} de ${todos.length} música${todos.length === 1 ? '' : 's'}.${duv ? ' As marcadas com ⚠ eu não tenho certeza.' : ''} Toque em uma música para trocar ou tirar.</div>`;
+  st.gs.forEach((g, gi) => {
+    h += `<input class="nm" data-g="${gi}" maxlength="60" placeholder="Nome do repertório" value="${esc(g.nome)}">`;
+    g.itens.forEach((i, ii) => { const n = i.sel >= 0 ? i.cands[i.sel] : null;
+      h += n ? `<button class="pl" data-g="${gi}" data-i="${ii}"><i>${i.duvida ? '⚠' : '✓'}</i><span>${esc(noteTitle(n).trim())}<small>${i.tom ? 'no tom ' + esc(i.tom) + (i.capo ? ' · capo ' + i.capo : '') : 'tom da cifra: ' + esc(tomDe(n.content, 0))} · pedido: "${esc(i.texto)}"</small></span></button>`
+             : `<button class="pl no" data-g="${gi}" data-i="${ii}"><i>✕</i><span>${esc(i.texto)}<small>${i.cands.length ? 'fora da lista' : 'não achei no app'}</small></span></button>`; });
+    h += '<div style="height:14px"></div>'; });
+  const quantos = st.gs.filter(g => g.itens.some(i => i.sel >= 0)).length;
+  h += `<button class="it primary" data-a="criar" ${ok ? '' : 'disabled'}><b style="text-align:center">Criar ${quantos > 1 ? quantos + ' repertórios' : 'o repertório'} (${ok} música${ok === 1 ? '' : 's'})</b></button>
+    <button class="it" data-a="voltar"><b style="text-align:center">‹ Corrigir a lista</b></button>`;
+  const y = p.scrollTop; p.innerHTML = h; p.scrollTop = st.y ?? 0; st.y = 0;
+  const nomes = () => p.querySelectorAll('input.nm').forEach(el => st.gs[+el.dataset.g].nome = el.value.trim().slice(0, 60));
+  p.onclick = e => { const b = e.target.closest('button'); if(!b) return;
+    if(b.dataset.i !== undefined){ nomes(); st.y = p.scrollTop; pastePick(st, +b.dataset.g, +b.dataset.i); return; }
+    if(b.dataset.a === 'voltar'){ pasteSheet(st.txt); return; }
+    if(b.dataset.a === 'criar'){ nomes(); let ultimo = null, n = 0;
+      for(const g of st.gs){ const its = g.itens.filter(i => i.sel >= 0); if(!its.length) continue;
+        db.run('insert into x_setlist(nome,criado) values(?,?)', [g.nome || 'Repertório', now()]); const sid = lastId(); let pos = 0; const visto = new Set();
+        for(const i of its){ const nt = i.cands[i.sel]; if(visto.has(nt.note_id)) continue; visto.add(nt.note_id);
+          db.run('insert into x_setlist_item(setlist,note,pos,semis,capo) values(?,?,?,?,?)', [sid, nt.note_id, ++pos, semisPara(nt, i.tom), i.capo]); }
+        ultimo = sid; n++; }
+      persist(); toast(n > 1 ? n + ' repertórios criados' : 'Repertório criado'); if(n > 1) setsSheet(); else setSheet(ultimo); } };
+}
+function pastePick(st, gi, ii){     // trocar a música escolhida para uma linha da lista
+  const it = st.gs[gi].itens[ii], p = $('#panel');
+  let h = `<h2>"${esc(it.texto)}"</h2><div class="hint">Qual música do app é essa?</div>`;
+  it.cands.forEach((n, k) => { h += `<button class="it" data-k="${k}"><b>${it.sel === k ? '✓ ' : ''}${esc(noteTitle(n).trim())}</b><small>${esc(tomDe(n.content, 0))}</small></button>`; });
+  if(!it.cands.length) h += '<div class="hint">Não achei nenhuma música parecida. Você pode adicioná-la depois, dentro do repertório.</div>';
+  h += `<button class="it danger" data-k="-1"><b>Não incluir esta música</b></button><button class="it" data-k="x"><b style="text-align:center">‹ Voltar</b></button>`;
+  p.innerHTML = h; p.scrollTop = 0;
+  p.onclick = e => { const b = e.target.closest('button'); if(!b) return; if(b.dataset.k !== 'x'){ it.sel = +b.dataset.k; it.duvida = false; } pasteResult(st); };
 }
 
 /* ---------- Enviar música / PDF ---------- */
@@ -1031,7 +1136,7 @@ function readFile(f){            // lê o arquivo; tenta de dois jeitos porque a
   const viaReader = () => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error || new Error('falha na leitura')); r.readAsArrayBuffer(f); });
   return (f.arrayBuffer ? f.arrayBuffer().catch(viaReader) : viaReader());
 }
-const VERSAO = 12;
+const VERSAO = 13;
 async function importBytes(bytes, nome){        // troca as notas do aparelho pelas do arquivo
   let passo = 'abrir as notas';
   try{
