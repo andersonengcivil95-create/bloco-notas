@@ -44,13 +44,25 @@ header h1{font-size:22px;margin:0 4px;flex:1;white-space:nowrap;overflow:hidden;
 .chip{flex:none;padding:7px 13px;border-radius:999px;background:var(--chip);font-size:14px;white-space:nowrap}
 .chip.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
 .chip small{opacity:.7;margin-left:4px}
-.list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 12px calc(env(safe-area-inset-bottom) + 90px)}
+.list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 12px calc(env(safe-area-inset-bottom) + 110px)}
 .note{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 13px;margin-bottom:8px}
 .note:active{opacity:.7}
+.note{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .note .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .note .p{color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;min-height:1em}
 .note .m{color:var(--mute);font-size:12px;margin-top:4px;display:flex;gap:8px}
 .note .m span:first-child{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.note.selmode{padding-left:44px;position:relative}
+.note.selmode::before{content:'';position:absolute;left:12px;top:50%;width:22px;height:22px;margin-top:-11px;border-radius:50%;border:2px solid var(--mute)}
+.note.selmode.on{border-color:var(--accent)}
+.note.selmode.on::before{background:var(--accent);border-color:var(--accent);content:'✓';color:var(--accent-ink);font-size:15px;line-height:20px;text-align:center;font-weight:700}
+.selbar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);display:flex;gap:8px;align-items:center;z-index:5;flex-wrap:wrap}
+.selbar[hidden]{display:none}
+.fab[hidden]{display:none}
+.selbar span{flex:1;font-weight:600;min-width:90px}
+.selbar button{height:42px;padding:0 12px;border-radius:10px;background:var(--chip);font-weight:600;font-size:14px}
+.selbar button.danger{background:var(--danger);color:#fff}
+.selbar button:disabled{opacity:.4}
 .empty{color:var(--mute);text-align:center;padding:48px 24px}
 .empty .big{display:inline-block;margin-top:16px;padding:12px 18px;border-radius:12px;background:var(--accent);color:var(--accent-ink);font-weight:600}
 .fab{position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom) + 18px);width:58px;height:58px;border-radius:50%;
@@ -119,6 +131,7 @@ label.big{cursor:pointer}
 <div class="screen" id="scList">
   <header>
     <h1 id="hTitle">Notas</h1>
+    <button class="ib txt" id="btSel">Selecionar</button>
     <button class="ib" id="btSort" aria-label="Ordenar">⇅</button>
     <button class="ib" id="btMenu" aria-label="Menu">☰</button>
   </header>
@@ -126,6 +139,12 @@ label.big{cursor:pointer}
   <div class="chips" id="chips"></div>
   <div class="list" id="list"></div>
   <button class="fab" id="btNew" aria-label="Nova nota">+</button>
+  <div class="selbar" id="selBar" hidden>
+    <span id="selN">0 selecionadas</span>
+    <button id="selAll">Todas</button>
+    <button id="selRest" hidden>Restaurar</button>
+    <button id="selDel" class="danger">Apagar</button>
+  </div>
 </div>
 
 <!-- EDITOR -->
@@ -181,6 +200,7 @@ let SQL, db;
 let cur = null;                 // nota aberta no editor {id, ...}
 let trash = false;              // vendo a lixeira?
 let cat = 'all';                // filtro de categoria
+let sel = null;                 // modo de seleção: null (desligado) ou conjunto de ids marcados
 const unlocked = new Set();     // categorias/notas com senha já liberadas nesta sessão
 const cfg = Object.assign({sort:'mod', size:16, mono:false, wrap:true, lastExport:'', names:'mix', ckSpell:false},
                           JSON.parse(localStorage.getItem('bn_cfg') || '{}'));
@@ -246,7 +266,7 @@ function renderChips(){
 
 function renderList(){
   $('#hTitle').textContent = trash ? 'Lixeira' : 'Notas';
-  $('#btNew').hidden = trash; $('#chips').hidden = trash;
+  $('#btNew').hidden = trash || !!sel; $('#chips').hidden = trash;
   if(!trash) renderChips();
   const cs = cats(), cname = {}; cs.forEach(c => cname[c.category_id] = c.category_name);
   const known = cs.map(c => c.category_id);
@@ -279,7 +299,7 @@ function renderList(){
   el.innerHTML = rows.map(n => {
     const lock = n.password && !unlocked.has('n' + n.note_id);
     const prev = lock ? 'Nota com senha' : (n.content || '').replace(/\s+/g, ' ').trim();
-    return `<button class="note" data-id="${n.note_id}"><div class="t">${isT(n.favorites)?'★ ':''}${lock?'🔒 ':''}${esc(noteTitle(n))}</div>
+    return `<button class="note ${sel ? 'selmode' + (sel.has(n.note_id) ? ' on' : '') : ''}" data-id="${n.note_id}"><div class="t">${isT(n.favorites)?'★ ':''}${lock?'🔒 ':''}${esc(noteTitle(n))}</div>
       <div class="p">${esc(prev)}</div><div class="m"><span>${esc(cname[n.category] || '')}</span><span>${fmt(n.modifiedTime)}</span></div></button>`;
   }).join('');
 }
@@ -290,7 +310,43 @@ $('#chips').onclick = e => { const b = e.target.closest('.chip'); if(!b) return;
     if(c && catLocked(c)){ const s = prompt('Senha da categoria "' + c.category_name + '":'); if(s === null) return;
       if(s !== c.password){ toast('Senha incorreta'); return; } unlocked.add('c' + id); } }
   cat = id; renderList(); $('#list').scrollTop = 0; };
-$('#list').onclick = e => { const b = e.target.closest('.note'); if(b) openNote(+b.dataset.id); };
+$('#list').onclick = e => { const b = e.target.closest('.note'); if(!b) return;
+  if(lpFired){ lpFired = false; return; }
+  const id = +b.dataset.id;
+  if(sel){ sel.has(id) ? sel.delete(id) : sel.add(id); b.classList.toggle('on', sel.has(id)); selInfo(); }
+  else openNote(id); };
+
+/* ---------- Selecionar várias notas ---------- */
+function selInfo(){
+  const on = !!sel, n = on ? sel.size : 0;
+  $('#selBar').hidden = !on; $('#btNew').hidden = trash || on;
+  $('#btSel').textContent = on ? 'Cancelar' : 'Selecionar';
+  $('#selN').textContent = n + (n === 1 ? ' selecionada' : ' selecionadas');
+  $('#selDel').textContent = trash ? 'Excluir de vez' : 'Apagar'; $('#selRest').hidden = !trash;
+  $('#selDel').disabled = $('#selRest').disabled = !n;
+}
+function selStart(id){ sel = new Set(id ? [id] : []); renderList(); selInfo(); }
+function selStop(){ sel = null; renderList(); selInfo(); }
+$('#btSel').onclick = () => sel ? selStop() : selStart();
+$('#selAll').onclick = () => { const ids = [...document.querySelectorAll('#list .note')].map(b => +b.dataset.id);
+  const todas = ids.length && ids.every(i => sel.has(i)); ids.forEach(i => todas ? sel.delete(i) : sel.add(i)); renderList(); selInfo(); };
+$('#selDel').onclick = () => { const ids = [...sel], n = ids.length; if(!n) return; const lista = ids.join(',');
+  if(trash){ if(!confirm(`Excluir ${n} nota${n > 1 ? 's' : ''} para sempre? Não dá para desfazer.`)) return;
+    db.run(`delete from checklist where note in (${lista})`); db.run(`delete from images where note in (${lista})`); run(`delete from note where note_id in (${lista})`);
+    selStop(); toast(n + (n > 1 ? ' notas excluídas' : ' nota excluída')); }
+  else { if(!confirm(`Apagar ${n} nota${n > 1 ? 's' : ''}? ${n > 1 ? 'Elas vão' : 'Ela vai'} para a lixeira.`)) return;
+    run(`update note set is_deleted='true' where note_id in (${lista})`);
+    selStop(); toast(n + (n > 1 ? ' notas na lixeira' : ' nota na lixeira')); } };
+$('#selRest').onclick = () => { const ids = [...sel], n = ids.length; if(!n) return;
+  run(`update note set is_deleted='false' where note_id in (${ids.join(',')})`); selStop(); toast(n + (n > 1 ? ' notas restauradas' : ' nota restaurada')); };
+// segurar o dedo em cima de uma nota também entra no modo de seleção
+let lpT = null, lpFired = false, lpXY = null;
+$('#list').addEventListener('pointerdown', e => { const b = e.target.closest('.note'); if(!b || sel) return; lpXY = [e.clientX, e.clientY];
+  clearTimeout(lpT); lpT = setTimeout(() => { lpFired = true; selStart(+b.dataset.id); if(navigator.vibrate) navigator.vibrate(15); setTimeout(() => lpFired = false, 800); }, 550); });
+$('#list').addEventListener('pointermove', e => { if(lpXY && Math.hypot(e.clientX - lpXY[0], e.clientY - lpXY[1]) > 10) clearTimeout(lpT); });
+for(const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('#list').addEventListener(ev, () => clearTimeout(lpT));
+$('#list').addEventListener('scroll', () => clearTimeout(lpT), {passive:true});
+$('#list').addEventListener('contextmenu', e => { if(e.target.closest('.note')) e.preventDefault(); });
 let qT; $('#q').oninput = () => { clearTimeout(qT); qT = setTimeout(renderList, 150); };
 
 /* ---------- Editor ---------- */
@@ -671,7 +727,7 @@ $('#btMenu').onclick = () => {
     ...(cfg.temAnterior ? [{t:'Desfazer a última importação', s:fmt(cfg.temAnterior), f:undoImport}] : []),
     {t:'Exportar notas', s:cfg.lastExport ? 'último: ' + fmt(cfg.lastExport) : 'ainda não exportou', f:exportDb},
     {t:'Categorias', f:catSheet},
-    trash ? {t:'Voltar para as notas', f:() => { trash = false; renderList(); }} : {t:'Lixeira', s:String(nTrash), f:() => { trash = true; renderList(); }},
+    trash ? {t:'Voltar para as notas', f:() => { trash = false; sel = null; renderList(); selInfo(); }} : {t:'Lixeira', s:String(nTrash), f:() => { trash = true; sel = null; renderList(); selInfo(); }},
     {t:'Aparência do texto', f:lookSheet},
   ], 'As notas ficam guardadas só neste aparelho. Exporte de vez em quando para ter uma cópia; o arquivo exportado também abre no BasicNote. · versão ' + VERSAO);
 };
@@ -705,7 +761,7 @@ function readFile(f){            // lê o arquivo; tenta de dois jeitos porque a
   const viaReader = () => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error || new Error('falha na leitura')); r.readAsArrayBuffer(f); });
   return (f.arrayBuffer ? f.arrayBuffer().catch(viaReader) : viaReader());
 }
-const VERSAO = 7;
+const VERSAO = 8;
 async function importBytes(bytes, nome){        // troca as notas do aparelho pelas do arquivo
   let passo = 'abrir as notas';
   try{
@@ -716,7 +772,7 @@ async function importBytes(bytes, nome){        // troca as notas do aparelho pe
     // a importação sempre substitui o que havia (nada fica duplicado); a versão anterior fica guardada para desfazer
     if(tem){ try{ await idbSet('db_anterior', db.export()); cfg.temAnterior = now(); saveCfg(); }catch(_){} }
     try{ db.close(); }catch(_){}
-    db = novo; cat = 'all'; trash = false; unlocked.clear(); $('#q').value = ''; renderList();
+    db = novo; cat = 'all'; trash = false; sel = null; unlocked.clear(); $('#q').value = ''; renderList(); selInfo();
     passo = 'guardar no aparelho';
     dirty = true; clearTimeout(pTimer); await idbSet('db', db.export()); dirty = false;
     toast(tem ? n + ' notas carregadas no lugar das ' + tem + ' anteriores' : n + ' notas carregadas');
