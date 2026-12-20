@@ -69,6 +69,10 @@ header h1{font-size:22px;margin:0 4px;flex:1;white-space:nowrap;overflow:hidden;
   background:var(--accent);color:var(--accent-ink);font-size:32px;line-height:1;box-shadow:0 4px 14px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center}
 .edbody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px calc(env(safe-area-inset-bottom) + 24px);display:flex;flex-direction:column}
 #edTitle{width:100%;border:0;background:none;font-size:21px;font-weight:700;outline:none;padding:6px 0}
+.seg{display:flex;gap:0;background:var(--chip);border-radius:10px;padding:3px;margin:4px 0 8px}
+.seg[hidden]{display:none}
+.seg button{flex:1;height:36px;border-radius:8px;font-weight:600;color:var(--mute)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .edmeta{display:flex;gap:8px;align-items:center;color:var(--mute);font-size:12px;padding:2px 0 8px;border-bottom:1px solid var(--line);margin-bottom:8px}
 .edmeta select{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:4px 6px;font-size:14px;max-width:55%}
 .edmeta span{flex:1;text-align:right}
@@ -169,6 +173,7 @@ label.big{cursor:pointer}
   </div>
   <div class="edbody">
     <input id="edTitle" type="text" placeholder="Título" maxlength="50" autocomplete="off">
+    <div class="seg" id="seg" hidden><button id="segCifra">Cifra</button><button id="segLetra">Letra</button></div>
     <div class="edmeta"><select id="edCat"></select><span id="edWhen"></span></div>
     <textarea id="edContent" placeholder="Escreva aqui…" autocapitalize="sentences"></textarea>
     <div class="cl" id="edCl"></div>
@@ -316,6 +321,54 @@ $('#list').onclick = e => { const b = e.target.closest('.note'); if(!b) return;
   if(sel){ sel.has(id) ? sel.delete(id) : sel.add(id); b.classList.toggle('on', sel.has(id)); selInfo(); }
   else openNote(id); };
 
+/* ---------- Cifra e Letra da mesma música ---------- */
+// A letra é uma nota comum na categoria de letras (como já era no BasicNote: "Casa do Pai LETRA"),
+// ligada à cifra pelo título. Assim o arquivo continua compatível.
+const semAcento = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const chaveTitulo = t => semAcento(String(t || '').toLowerCase()).replace(/\bletra\b/g, ' ').replace(/[^a-z0-9 ]+/g, ' ')
+  .replace(/\s+[a-g](#|b)?m?\s*$/, ' ').replace(/\s+/g, ' ').trim();
+const tituloLimpo = t => String(t || '').replace(/\s+[A-G][#b]?m?\s*$/, '').replace(/^[\s.]+|[\s.]+$/g, '').trim();
+function catLetras(){ return cats().find(c => /letra/i.test(c.category_name)); }
+function ehLetra(n){ const c = catLetras(); return (c && n.category === c.category_id) || /\bletra\b/i.test(n.title || ''); }
+function parDe(n){                 // acha a letra de uma cifra, ou a cifra de uma letra
+  const k = chaveTitulo(n.title); if(k.length < 4) return null;
+  const quero = !ehLetra(n);       // true: procuro uma letra
+  const rows = all("select note_id,title,category from note where is_deleted<>'true' and note_id<>?", [n.id || 0]);
+  let melhor = null;
+  for(const r of rows){ if(ehLetra(r) !== quero) continue;
+    const kr = chaveTitulo(r.title); if(kr.length < 4) continue;
+    if(kr === k) return r.note_id;
+    if(!melhor && Math.min(k.length, kr.length) >= 8 && (kr.includes(k) || k.includes(kr))) melhor = r.note_id; }
+  return melhor;
+}
+function segUpdate(){
+  if(!cur){ return; }
+  const n = {id:cur.id, title:$('#edTitle').value, category:cur.category}, letra = ehLetra(n);
+  const temAcorde = analyze($('#edContent').value).secs.reduce((t, s) => t + s.chs.length, 0) >= 2;
+  $('#seg').hidden = !(letra || temAcorde) || cur.deleted;
+  $('#segCifra').classList.toggle('on', !letra); $('#segLetra').classList.toggle('on', letra);
+}
+function trocarAba(paraLetra){
+  if(!cur) return;
+  const n = {id:cur.id, title:$('#edTitle').value, category:cur.category};
+  if(ehLetra(n) === paraLetra) return;
+  if(trPending()){ toast('Antes, salve ou desfaça a mudança de tom.'); return; }
+  saveNote();
+  const par = parDe(n);
+  if(par){ openNote(par, true); return; }
+  const nome = tituloLimpo(n.title) || 'esta música';
+  if(!paraLetra){ toast('Não achei a cifra de "' + nome + '".'); return; }
+  sheet('Letra de "' + nome + '"', [
+    {t:'Procurar a letra na internet', s:'abre a busca', f:() => window.open('https://www.google.com/search?q=' + encodeURIComponent('letra ' + nome), '_blank')},
+    {t:'Colar a letra aqui', s:'cria a aba Letra', f:() => {
+      let c = catLetras();
+      if(!c){ db.run("insert into category(category_name,rank,password,team) values('Letras musicas',0,'',0)"); const id = lastId(); run('update category set rank=? where category_id=?', [id, id]); c = {category_id:id}; }
+      const t = nome.slice(0, 44) + ' LETRA'; openNote(null, true, {title:t, tituloPadrao:t, category:c.category_id}); }},
+  ], 'Esta música ainda não tem letra guardada. Copie a letra de um site e cole aqui: ela fica na aba Letra, ao lado da cifra.');
+}
+$('#segCifra').onclick = () => trocarAba(false);
+$('#segLetra').onclick = () => trocarAba(true);
+
 /* ---------- Selecionar várias notas ---------- */
 function selInfo(){
   const on = !!sel, n = on ? sel.size : 0;
@@ -361,7 +414,7 @@ function fillCatSelect(sel){
   }
   $('#edCat').value = String(sel);
 }
-function openNote(id){
+function openNote(id, semHistorico, novo){
   let n;
   if(id){
     n = one('select * from note where note_id=?', [id]); if(!n) return;
@@ -369,7 +422,7 @@ function openNote(id){
       if(s !== n.password){ toast('Senha incorreta'); return; } unlocked.add('n' + id); }
     cur = {id, title:n.title || '', content:n.content || '', category:n.category, fav:isT(n.favorites), deleted:isT(n.is_deleted)};
   } else {
-    cur = {id:null, title:'', content:'', category: typeof cat === 'number' ? cat : 0, fav:false, deleted:false};
+    cur = Object.assign({id:null, title:'', content:'', category: typeof cat === 'number' ? cat : 0, fav:false, deleted:false}, novo || {});
     n = {};
   }
   $('#edTitle').value = cur.title; $('#edContent').value = cur.content;
@@ -381,7 +434,8 @@ function openNote(id){
   $('#scEdit').hidden = false; $('#scList').hidden = true;
   $('.edbody').scrollTop = 0; trReset(); grow();
   if(!id) setTimeout(() => $('#edContent').focus(), 50);
-  history.pushState({ed:1}, '');
+  segUpdate();
+  if(!semHistorico) history.pushState({ed:1}, '');
 }
 function ensureNote(){           // cria a linha no banco na primeira vez que há algo para guardar
   if(cur.id) return;
@@ -397,7 +451,8 @@ function saveNote(){
   clearTimeout(sT); if(!cur) return;
   if(trPending()) return;         // transposição pendente: não grava por cima da original
   const title = $('#edTitle').value, content = $('#edContent').value;
-  if(!cur.id){ if(!title.trim() && !content.trim()) return; cur.title = title; cur.content = content; ensureNote(); $('#edWhen').textContent = 'Salva agora'; return; }
+  if(!cur.id){ if(!content.trim() && (!title.trim() || title === cur.tituloPadrao)) return;   // nota nova só com o título sugerido não é gravada
+    cur.title = title; cur.content = content; ensureNote(); $('#edWhen').textContent = 'Salva agora'; return; }
   if(title === cur.title && content === cur.content) return;
   cur.title = title; cur.content = content;
   run('update note set title=?, content=?, modifiedTime=? where note_id=?', [title, content, now(), cur.id]);
@@ -761,7 +816,7 @@ function readFile(f){            // lê o arquivo; tenta de dois jeitos porque a
   const viaReader = () => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error || new Error('falha na leitura')); r.readAsArrayBuffer(f); });
   return (f.arrayBuffer ? f.arrayBuffer().catch(viaReader) : viaReader());
 }
-const VERSAO = 8;
+const VERSAO = 9;
 async function importBytes(bytes, nome){        // troca as notas do aparelho pelas do arquivo
   let passo = 'abrir as notas';
   try{
