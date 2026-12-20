@@ -76,6 +76,8 @@ header h1{min-width:0;font-size:22px;margin:0 4px;flex:1;white-space:nowrap;over
 .edmeta{display:flex;gap:8px;align-items:center;color:var(--mute);font-size:12px;padding:2px 0 8px;border-bottom:1px solid var(--line);margin-bottom:8px}
 .edmeta select{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:4px 6px;font-size:14px;max-width:55%}
 .edmeta span{flex:1;text-align:right}
+.edmeta .fz{flex:none;min-width:40px;height:32px;border-radius:8px;background:var(--chip);color:var(--ink);font-weight:700;font-size:15px;padding:0 8px}
+.edmeta .fz:disabled{opacity:.35}
 #edContent{width:100%;flex:none;min-height:45vh;overflow-y:hidden;border:0;background:none;outline:none;resize:none;padding:0;line-height:1.45;tab-size:4}
 body.mono #edContent{font-family:ui-monospace,Menlo,Consolas,monospace}
 body.nowrap #edContent{white-space:pre;overflow-x:auto}
@@ -209,7 +211,7 @@ label.big{cursor:pointer}
   <div class="edbody">
     <input id="edTitle" type="text" placeholder="Título" maxlength="50" autocomplete="off">
     <div class="seg" id="seg" hidden><button id="segCifra">Cifra</button><button id="segLetra">Letra</button></div>
-    <div class="edmeta"><select id="edCat"></select><span id="edWhen"></span></div>
+    <div class="edmeta"><select id="edCat"></select><button class="fz" id="fzDown" aria-label="Diminuir a letra">A−</button><button class="fz" id="fzUp" aria-label="Aumentar a letra">A+</button><span id="edWhen"></span></div>
     <textarea id="edContent" placeholder="Escreva aqui…" autocapitalize="sentences"></textarea>
     <div class="cl" id="edCl"></div>
     <div class="imgs" id="edImgs"></div>
@@ -1119,11 +1121,17 @@ function catSheet(){
     ])}))]);
 }
 function applyLook(){ document.body.classList.toggle('mono', cfg.mono); document.body.classList.toggle('nowrap', !cfg.wrap);
-  $('#edContent').style.fontSize = cfg.size + 'px'; $('#edContent').wrap = cfg.wrap ? 'soft' : 'off'; if(cur) grow(); }
+  $('#edContent').style.fontSize = cfg.size + 'px'; $('#edContent').wrap = cfg.wrap ? 'soft' : 'off';
+  $('#fzDown').disabled = cfg.size <= FZ_MIN; $('#fzUp').disabled = cfg.size >= FZ_MAX; if(cur) grow(); }
+// Aumentar/diminuir a letra direto na nota (A− / A+). Abaixo de 16 o iPhone dá zoom sozinho ao digitar.
+const FZ_MIN = 16, FZ_MAX = 40;
+function mudarLetra(d){ cfg.size = Math.max(FZ_MIN, Math.min(FZ_MAX, cfg.size + d)); saveCfg(); applyLook(); toast('Tamanho da letra: ' + cfg.size); }
+$('#fzDown').onclick = () => mudarLetra(-2);
+$('#fzUp').onclick = () => mudarLetra(2);
 function lookSheet(){
   sheet('Aparência do texto', [
-    {t:'Tamanho da letra: ' + cfg.size, s:'aumentar', f:() => { cfg.size = Math.min(28, cfg.size + 1); saveCfg(); applyLook(); lookSheet(); }},
-    {t:'Tamanho da letra: ' + cfg.size, s:'diminuir', f:() => { cfg.size = Math.max(16, cfg.size - 1); saveCfg(); applyLook(); lookSheet(); }},
+    {t:'Tamanho da letra: ' + cfg.size, s:'aumentar', f:() => { cfg.size = Math.min(FZ_MAX, cfg.size + 1); saveCfg(); applyLook(); lookSheet(); }},
+    {t:'Tamanho da letra: ' + cfg.size, s:'diminuir', f:() => { cfg.size = Math.max(FZ_MIN, cfg.size - 1); saveCfg(); applyLook(); lookSheet(); }},
     {t:(cfg.mono ? '✓ ' : '') + 'Letra de largura fixa', s:'alinha cifras', f:() => { cfg.mono = !cfg.mono; saveCfg(); applyLook(); lookSheet(); }},
     {t:'Escrever acordes como: ' + NAMES_LBL[cfg.names], s:'trocar', f:() => { const o = ['mix', 'sus', 'bem']; cfg.names = o[(o.indexOf(cfg.names) + 1) % 3]; saveCfg(); lookSheet(); }},
     {t:(cfg.wrap ? '✓ ' : '') + 'Quebrar linhas longas', f:() => { cfg.wrap = !cfg.wrap; saveCfg(); applyLook(); lookSheet(); }},
@@ -1136,7 +1144,7 @@ function readFile(f){            // lê o arquivo; tenta de dois jeitos porque a
   const viaReader = () => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error || new Error('falha na leitura')); r.readAsArrayBuffer(f); });
   return (f.arrayBuffer ? f.arrayBuffer().catch(viaReader) : viaReader());
 }
-const VERSAO = 13;
+const VERSAO = 14;
 async function importBytes(bytes, nome){        // troca as notas do aparelho pelas do arquivo
   let passo = 'abrir as notas';
   try{
