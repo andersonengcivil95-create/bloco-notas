@@ -668,6 +668,7 @@ $('#btMenu').onclick = () => {
   sheet('Menu', [
     {t:'Importar pelo código', s:'mais fácil no celular', f:importCode},
     {t:'Importar de um arquivo', s:'BasicNote (.db)', file:1},
+    ...(cfg.temAnterior ? [{t:'Desfazer a última importação', s:fmt(cfg.temAnterior), f:undoImport}] : []),
     {t:'Exportar notas', s:cfg.lastExport ? 'último: ' + fmt(cfg.lastExport) : 'ainda não exportou', f:exportDb},
     {t:'Categorias', f:catSheet},
     trash ? {t:'Voltar para as notas', f:() => { trash = false; renderList(); }} : {t:'Lixeira', s:String(nTrash), f:() => { trash = true; renderList(); }},
@@ -704,7 +705,7 @@ function readFile(f){            // lê o arquivo; tenta de dois jeitos porque a
   const viaReader = () => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error || new Error('falha na leitura')); r.readAsArrayBuffer(f); });
   return (f.arrayBuffer ? f.arrayBuffer().catch(viaReader) : viaReader());
 }
-const VERSAO = 6;
+const VERSAO = 7;
 async function importBytes(bytes, nome){        // troca as notas do aparelho pelas do arquivo
   let passo = 'abrir as notas';
   try{
@@ -712,12 +713,13 @@ async function importBytes(bytes, nome){        // troca as notas do aparelho pe
     const novo = validate(bytes);
     const n = novo.exec('select count(*) from note')[0].values[0][0];
     const tem = one('select count(*) n from note').n;
-    if(tem && !confirm(`Importar ${n} notas?\n\nIsso SUBSTITUI as ${tem} notas que estão neste aparelho. Se quiser guardá-las, cancele e exporte antes.`)){ novo.close(); return; }
+    // a importação sempre substitui o que havia (nada fica duplicado); a versão anterior fica guardada para desfazer
+    if(tem){ try{ await idbSet('db_anterior', db.export()); cfg.temAnterior = now(); saveCfg(); }catch(_){} }
     try{ db.close(); }catch(_){}
     db = novo; cat = 'all'; trash = false; unlocked.clear(); $('#q').value = ''; renderList();
     passo = 'guardar no aparelho';
     dirty = true; clearTimeout(pTimer); await idbSet('db', db.export()); dirty = false;
-    toast(n + ' notas carregadas');
+    toast(tem ? n + ' notas carregadas no lugar das ' + tem + ' anteriores' : n + ' notas carregadas');
   }catch(err){
     const msg = (err && (err.message || err.name)) || String(err);
     if(passo === 'guardar no aparelho') alert('As notas abriram, mas não consegui guardar no aparelho (' + msg + '). Se estiver em aba anônima/privada, abra em aba normal.');
@@ -732,6 +734,17 @@ $('#file').onchange = async e => {
   catch(err){ alert('Não consegui ler o arquivo.\n\n' + ((err && (err.message || err.name)) || err) + '\n\n' + f.name + ' (' + f.size + ' bytes)'); return; }
   importBytes(bytes, f.name);
 };
+async function undoImport(){
+  if(!confirm('Voltar para as notas que estavam no aparelho antes da última importação (' + fmt(cfg.temAnterior) + ')?')) return;
+  try{
+    const ant = await idbGet('db_anterior'); if(!ant) throw new Error('A cópia anterior não está mais guardada.');
+    const velho = validate(new Uint8Array(ant)), atual = db.export();
+    try{ db.close(); }catch(_){}
+    db = velho; cat = 'all'; trash = false; renderList();
+    await idbSet('db', db.export()); await idbSet('db_anterior', atual); cfg.temAnterior = now(); saveCfg();
+    toast('Notas anteriores de volta');
+  }catch(err){ alert(err.message || String(err)); }
+}
 /* Importar pelo código: baixa um pacote cifrado e abre com o código. Não usa o seletor de arquivos do celular. */
 async function importCode(){
   let cod = prompt('Digite o código das músicas (10 letras e números):'); if(cod === null) return;
